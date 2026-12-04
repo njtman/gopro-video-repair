@@ -1,0 +1,181 @@
+name: macOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_draft:
+        description: Sign and notarize the build, then attach it to a draft release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Set build directory
+        run: echo "GOPRO_DESKTOP_BUILD=$RUNNER_TEMP/gopro-desktop" >> "$GITHUB_ENV"
+      - name: Read release version
+        id: version
+        run: |
+          version=$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable MAJOR.MINOR.PATCH app version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Prepare build dependencies
+        run: |
+          rustup component add rust-docs
+          cargo install cargo-about --version 0.9.3 --locked
+          npm ci --prefix apps/desktop
+      - name: Build app
+        env:
+          GOPRO_APP_ENVIRONMENT: ${{ inputs.create_draft && 'production' || 'test' }}
+          GOPRO_APP_RELEASE: gopro-video-repair@${{ steps.version.outputs.version }}
+          GOPRO_SENTRY_MACOS_DSN: ${{ vars.GOPRO_SENTRY_MACOS_DSN }}
+          GOPRO_SENTRY_BACKEND_DSN: ${{ vars.GOPRO_SENTRY_BACKEND_DSN }}
+        run: npm run build --prefix apps/desktop
+      - name: Check packaged recovery
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          if ! command -v cmake >/dev/null || ! command -v pkg-config >/dev/null; then
+            brew install cmake pkgconf
+          fi
+          python3 -B .github/actions/ci-tools-macos/build.py --prefix "$RUNNER_TEMP/fixture-tools"
+          PATH="$RUNNER_TEMP/fixture-tools/ffmpeg/bin:$PATH" python3 -B tests/check_desktop_bundle.py \
+            "$GOPRO_DESKTOP_BUILD/target/release/bundle/macos/GoPro Video Repair.app"
+      - name: Archive app for signing
+        if: inputs.create_draft
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$GOPRO_DESKTOP_BUILD/target/release/bundle/macos/GoPro Video Repair.app" "$RUNNER_TEMP/unsigned.zip"
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: inputs.create_draft
+        with:
+          name: unsigned-macos-build
+          path: ${{ runner.temp }}/unsigned.zip
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  sign:
+    name: Sign, notarize, and stage draft
+    needs: build
+    if: inputs.create_draft && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: xcode-27
+    environment: macos-release
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: unsigned-macos-build
+          path: ${{ runner.temp }}/unsigned
+      - name: Set temporary signing path
+        run: echo "SIGNING_KEYCHAIN=$RUNNER_TEMP/release-signing.keychain-db" >> "$GITHUB_ENV"
+      - name: Check release version is unused
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          drafts_and_releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')
+          if grep -Fxq "$RELEASE_TAG" <<< "$drafts_and_releases"$'\n'"$tags"; then
+            echo "::error::A release or tag already exists for $RELEASE_TAG. Review it before retrying."
+            exit 1
+          fi
+      - name: Sign app with Developer ID
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          : "${MACOS_CERTIFICATE_P12:?Set the MACOS_CERTIFICATE_P12 environment secret}"
+          : "${MACOS_CERTIFICATE_PASSWORD:?Set the MACOS_CERTIFICATE_PASSWORD environment secret}"
+          : "${APPLE_TEAM_ID:?Set the APPLE_TEAM_ID environment variable}"
+          umask 077
+          certificate=$(mktemp "$RUNNER_TEMP/developer-id.XXXXXX")
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$MACOS_CERTIFICATE_P12" | /usr/bin/base64 -D > "$certificate"
+          password=$(openssl rand -hex 32)
+          security create-keychain -p "$password" "$SIGNING_KEYCHAIN"
+          security unlock-keychain -p "$password" "$SIGNING_KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$SIGNING_KEYCHAIN"
+          security list-keychains -d user -s "$SIGNING_KEYCHAIN"
+          if ! security import "$certificate" -f pkcs12 -k "$SIGNING_KEYCHAIN" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null 2>&1; then
+            echo "::error::Unable to import the Developer ID identity. Check the .p12 and export password."
+            exit 1
+          fi
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$SIGNING_KEYCHAIN" >/dev/null
+          identity=$(security find-identity -v -p codesigning "$SIGNING_KEYCHAIN" |
+            awk -v team="($APPLE_TEAM_ID)\"" '/Developer ID Application:/ && index($0, team) { print $2 }')
+          if [[ ! "$identity" =~ ^[A-Fa-f0-9]{40}$ ]]; then
+            echo "::error::Expected exactly one valid Developer ID Application identity for the configured team."
+            exit 1
+          fi
+          ditto -x -k "$RUNNER_TEMP/unsigned/unsigned.zip" "$RUNNER_TEMP/unsigned"
+          /usr/bin/python3 apps/desktop/scripts/release_macos.py sign \
+            "$RUNNER_TEMP/unsigned/GoPro Video Repair.app" --identity "$identity" \
+            --output "$RUNNER_TEMP/signed/GoPro Video Repair.app"
+      - name: Notarize, staple, and verify the download
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          : "${APPLE_ID:?Set the APPLE_ID environment secret}"
+          : "${APPLE_NOTARY_PASSWORD:?Set the APPLE_NOTARY_PASSWORD environment secret}"
+          if ! xcrun notarytool store-credentials gopro-release --keychain "$SIGNING_KEYCHAIN" \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_NOTARY_PASSWORD" >/dev/null 2>&1; then
+            echo "::error::Apple rejected the notarization credentials. Check the Apple ID, team ID, and app-specific password."
+            exit 1
+          fi
+          /usr/bin/python3 apps/desktop/scripts/release_macos.py notarize \
+            "$RUNNER_TEMP/signed/GoPro Video Repair.app" --keychain-profile gopro-release \
+            --keychain "$SIGNING_KEYCHAIN" --output-dir "$RUNNER_TEMP/stapled"
+      - name: Remove signing credentials
+        if: always()
+        run: |
+          if [[ -n "${SIGNING_KEYCHAIN:-}" && -f "$SIGNING_KEYCHAIN" ]]; then
+            security delete-keychain "$SIGNING_KEYCHAIN"
+          fi
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/stapled
+        run: |
+          archive="GoPro-Video-Repair-$RELEASE_TAG-macos-arm64.zip"
+          mv "GoPro Video Repair.zip" "$archive"
+          shasum -a 256 "$archive" > "$archive.sha256"
+          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "GoPro Video Repair $RELEASE_TAG" --generate-notes

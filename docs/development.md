@@ -96,7 +96,27 @@ python3 -B tests/check_desktop_bundle.py "/path/to/extracted/GoPro Video Repair.
 
 See [distribution notices](release-licensing.md) before shipping binaries.
 
-### Signing a download
+### GitHub macOS releases
+
+Run **macOS release** from `main` in GitHub Actions. Leave **create_draft** off
+for an unsigned build and packaged recovery check. With it on, approve the
+`macos-release` deployment after checking the run's commit and workflow.
+The job signs, notarizes, staples and verifies the download, then creates a
+draft release with the ZIP and its SHA-256 checksum. Review the draft and test
+that ZIP before publishing it.
+
+The `macos-release` environment should allow only the `main` branch, require
+the repository owner's approval and disable administrator bypass. Add its
+`APPLE_TEAM_ID` variable and these environment secrets directly in GitHub.
+
+| Secret | Value |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12` | Base64 of the password-protected Developer ID Application `.p12` export, including its private key |
+| `MACOS_CERTIFICATE_PASSWORD` | Password chosen when exporting the `.p12` |
+| `APPLE_ID` | Apple Account email used for notarization |
+| `APPLE_NOTARY_PASSWORD` | App-specific password generated for the release workflow |
+
+### Signing a download locally
 
 Development builds stay ad hoc. For distribution, create a **Developer ID
 Application** certificate in Xcode → Settings → Apple Accounts → paid team →
