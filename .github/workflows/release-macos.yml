@@ -12,12 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: macos-release
+  group: macos-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.actor == github.repository_owner && (github.ref == 'refs/heads/main' || !inputs.create_draft)
     runs-on: xcode-27
     timeout-minutes: 60
     outputs:
@@ -47,7 +47,8 @@ jobs:
       - name: Prepare build dependencies
         run: |
           rustup component add rust-docs
-          cargo install cargo-about --version 0.9.3 --locked
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          test "$(cargo about --version)" = 'cargo-about 0.9.3'
           npm ci --prefix apps/desktop
       - name: Build app
         env:

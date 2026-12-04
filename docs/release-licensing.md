@@ -36,7 +36,7 @@ Docker distributions retain their own existing source and notice materials.
 
 ## Updating dependencies and releasing
 
-Install the notice generator once: `cargo install cargo-about --version 0.9.3 --locked`.
+Install the notice generator with `cargo install cargo-about --version 0.9.3 --locked --features cli`.
 The Rust toolchain needs the `rust-docs` component for its copyright report.
 Normal desktop builds regenerate the document automatically; there is no
 inventory lockfile or separate review/override mode. When updating dependencies,

@@ -46,7 +46,7 @@ Prettier targets. See [contribution guidance](../.github/CONTRIBUTING.md).
 Build on Apple Silicon/macOS 27+ with Xcode, Rust/Cargo and Node 22+:
 
 ```sh
-cargo install cargo-about --version 0.9.3 --locked
+cargo install cargo-about --version 0.9.3 --locked --features cli
 rustup component add rust-docs
 npm ci --prefix apps/desktop
 npm run build --prefix apps/desktop
@@ -98,8 +98,9 @@ See [distribution notices](release-licensing.md) before shipping binaries.
 
 ### GitHub macOS releases
 
-Run **macOS release** from `main` in GitHub Actions. Leave **create_draft** off
-for an unsigned build and packaged recovery check. With it on, approve the
+Run **macOS release** in GitHub Actions. Leave **create_draft** off for an
+unsigned build and packaged recovery check on the selected branch. To stage a
+release, run from `main` with **create_draft** on and approve the
 `macos-release` deployment after checking the run's commit and workflow.
 The job signs, notarizes, staples and verifies the download, then creates a
 draft release with the ZIP and its SHA-256 checksum. Review the draft and test
