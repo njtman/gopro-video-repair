@@ -133,7 +133,7 @@ async function prepare() {
   fs.copyFileSync(__filename, path.join(ffmpeg, 'source/prepare-bundle.cjs'));
   fs.copyFileSync(path.join(desktop, 'runtime-lock.json'), path.join(ffmpeg, 'source/desktop-runtime-lock.json'));
   const aboutVersion = cp.execFileSync('cargo', ['about', '--version'], { encoding: 'utf8' }).trim();
-  if (aboutVersion !== 'cargo-about 0.9.3') throw new Error('Install cargo-about: cargo install cargo-about --version 0.9.3 --locked');
+  if (aboutVersion !== 'cargo-about 0.9.3') throw new Error('Install cargo-about: cargo install cargo-about --version 0.9.3 --locked --features cli');
   const licenseArchive = path.join(downloads, 'python-license-source.tar.zst');
   await download(lock.python.license_archive.url, licenseArchive, lock.python.license_archive.sha256);
   run('cargo', ['fetch', '--locked', '--target', lock.target, '--manifest-path', path.join(desktop, 'src-tauri/Cargo.toml')]);
