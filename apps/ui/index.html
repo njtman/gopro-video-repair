@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GoPro Video Repair</title><script src="appearance.js"></script><link rel="stylesheet" href="app.css"></head>
+<body>
+  <p id="batch-outcome-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+  <main>
+    <header>
+      <div class="header-tools">
+        <h1>GoPro Video Repair</h1>
+        <div class="header-settings">
+          <button type="button" id="settings-open">Settings</button>
+        </div>
+      </div>
+      <p>Repair damaged videos using a working video recorded with the same settings.</p>
+    </header>
+    <p id="app-failure" role="alert" hidden></p>
+    <section id="batch-panel" aria-label="Recovery workspace" aria-busy="true">
+      <p id="batch-intro" class="hint">Add up to 32 damaged videos, working references, and optional LRVs. Review each pairing before starting. Clips recover one at a time.</p>
+      <div class="batch-inputs steps">
+        <div class="step"><span class="number" aria-hidden="true">1</span><div class="field">
+          <div data-drop-role="damaged"><h2>Damaged videos</h2><p class="drop-hint">Drop one or more MP4s here, or choose files.</p><div class="file"><div><span id="batch-damaged-summary">No videos selected</span><small>Your original files stay untouched</small></div><button type="button" data-role="damaged" disabled>Add videos…</button></div></div>
+          <details class="telemetry" data-drop-role="lrv"><summary>Include GPS &amp; motion data (optional) <span>Drop matching LRVs here</span></summary><p class="hint">Add the LRV belonging to each exact clip to include telemetry. Matching filenames are paired automatically.</p><div class="file"><div><span id="batch-lrv-summary">No LRV selected</span></div><button type="button" data-role="lrv" disabled>Add LRVs…</button></div></details>
+        </div></div>
+        <div class="step" data-drop-role="reference"><span class="number" aria-hidden="true">2</span><div class="field"><h2>A working video to use as a reference</h2><p class="hint">Choose a playable video from the same camera and recording mode. You can pair different references with individual videos below.</p><div class="file"><div><span id="batch-reference-summary">No reference selected</span><small>Drop or choose working MP4s</small></div><button type="button" data-role="reference" disabled>Add reference…</button></div></div></div>
+        <div class="step" id="batch-output-choice"><span class="number" aria-hidden="true">3</span><div class="field"><h2>Save recovered videos to</h2><div class="file"><div><span id="batch-output-name">No folder selected</span><small>Existing files will not be replaced</small></div><button type="button" data-role="output" disabled>Choose folder…</button></div></div></div>
+      </div>
+      <p id="batch-files-summary" class="hint"></p>
+      <section id="batch-upload-panel" hidden aria-label="File uploads"><div class="upload-heading"><h2 id="batch-upload-heading">Uploading your files</h2><span id="batch-upload-overall" role="status" aria-live="polite"></span></div><p class="hint">Files upload one at a time. Only uploaded clips are included when you review the pairings and choose Recover. Retry unfinished uploads or choose those files again.</p><details id="batch-upload-details"><summary>Upload details</summary><ol id="batch-upload-list" aria-label="Upload queue"></ol><button type="button" id="batch-upload-retry" hidden>Retry remaining uploads</button></details></section>
+      <p id="batch-message" role="status" hidden></p><button type="button" id="batch-message-details" hidden>View details</button>
+      <section id="batch-progress" class="recovery-progress" hidden aria-label="Recovery progress">
+        <span id="app-brand" class="brand-icon" aria-hidden="true" data-state="idle">
+          <img class="brand-damaged" src="brand-damaged.png" width="104" height="75" alt="">
+          <img class="brand-repaired" src="brand-repaired.png" width="104" height="75" alt="">
+        </span>
+      </section>
+      <ol id="batch-queue" aria-label="Recovery queue"></ol>
+      <section id="batch-previous-results" hidden><h2>Previously recovered in this recovery</h2><ul id="batch-previous"></ul></section>
+      <p id="batch-lifecycle-hint" class="hint"></p>
+    <details id="batch-storage">
+      <summary>Advanced</summary>
+      <p class="hint">Technical details and recovery logs.</p>
+
+
+
+      <details id="batch-technical" hidden>
+        <summary>Recovery details</summary>
+        <ol id="batch-technical-list" tabindex="0"></ol>
+      </details>
+
+      <details id="batch-diagnostics" hidden>
+        <summary>Current clip recovery log</summary>
+        <div class="log-toolbar">
+          <span id="batch-log-note" role="status" hidden></span>
+          <button type="button" id="batch-log-latest" hidden>Jump to latest</button>
+        </div>
+        <pre id="batch-log" tabindex="0" aria-label="Current clip diagnostic output"></pre>
+      </details>
+
+
+
+    </details>
+    </section>
+  </main>
+  <footer><div id="batch-actions"><span id="batch-status" role="status" aria-live="polite">Choose your files to continue</span><div><button type="button" id="batch-cancel-upload" hidden>Cancel upload</button><button type="button" id="batch-cancel-current" hidden>Cancel recovery</button><button type="button" id="batch-stop" hidden>Stop batch</button><button type="button" id="batch-retry" hidden>Retry recovery</button><button type="button" id="batch-new" hidden>New recovery</button><button type="button" id="batch-start" class="primary" disabled>Recover video</button></div></div><p class="copyright">Copyright (c) 2026 Jon Tancer</p></footer>
+  <dialog id="batch-cleanup-dialog" aria-labelledby="batch-cleanup-heading" aria-describedby="batch-cleanup-detail"><h2 id="batch-cleanup-heading"></h2><p id="batch-cleanup-detail"></p><div><button type="button" id="batch-cleanup-cancel" autofocus>Keep files</button><button type="button" id="batch-cleanup-confirm" class="primary"></button></div></dialog>
+  <dialog id="acknowledgments-dialog" aria-labelledby="acknowledgments-heading"><h2 id="acknowledgments-heading">Licenses &amp; acknowledgments</h2><p>Application license, third-party notices and source information. No external website is needed.</p><pre id="acknowledgments-content" tabindex="0" aria-label="License texts"></pre><button type="button" id="acknowledgments-close" autofocus>Close</button></dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <h2 id="settings-heading" tabindex="-1" autofocus>Settings</h2>
+    <section class="display-settings">
+      <div class="appearance-setting">
+        <label for="language-select">Language</label>
+        <select id="language-select" aria-label="Language">
+          <option value="system">System</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+          <option value="de">Deutsch</option>
+        </select>
+      </div>
+      <div class="appearance-setting">
+        <label for="appearance-select">Appearance</label>
+        <select id="appearance-select">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      <p id="appearance-status" role="status" hidden></p>
+    </section>
+    <section id="privacy-settings">
+      <h3>Privacy &amp; diagnostics</h3>
+      <p class="hint">Help improve the app with optional crash reports and aggregate usage counts. Videos, filenames, paths and recovery logs are excluded. Reports may include your IP address.</p>
+      <label class="privacy-setting"><input id="crash-reporting-enabled" type="checkbox" disabled> Enable crash reports</label>
+      <label class="privacy-setting"><input id="usage-analytics-enabled" type="checkbox" disabled> Share app usage</label>
+      <p id="crash-reporting-status" class="hint" role="status" hidden></p>
+    </section>
+      <section id="batch-server-storage" hidden>
+        <h2>Server storage</h2>
+        <p id="batch-storage-summary" class="hint"></p>
+        <p id="batch-storage-help" class="hint"></p>
+        <p class="hint">
+          Unused uploads were never submitted to a recovery. Clear finished recoveries also removes
+          recovered files and inputs that are no longer shared. Download wanted results first.
+          Original files and downloaded videos remain untouched.
+        </p>
+        <button type="button" id="batch-clear-unused">Clear unused uploads</button>
+        <button type="button" id="batch-clear-finished">Clear finished recoveries</button>
+      </section>
+    <p><button type="button" id="acknowledgments-open" hidden>Licenses &amp; acknowledgments</button></p>
+    <div><button type="button" id="settings-close">Close</button></div>
+  </dialog>
+  <dialog id="reporting-consent-dialog" aria-labelledby="reporting-consent-heading" aria-describedby="reporting-consent-detail">
+    <h2 id="reporting-consent-heading">Help improve GoPro Video Repair?</h2>
+    <p id="reporting-consent-detail">Share crash reports and usage counts. No videos, filenames, paths or recovery logs. Reports may include your IP address.</p>
+    <p id="reporting-consent-status" class="hint" role="status" hidden></p>
+    <div><button type="button" id="reporting-consent-no" autofocus>No thanks</button><button type="button" id="reporting-consent-yes" class="primary">Yes, share reports</button></div>
+  </dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

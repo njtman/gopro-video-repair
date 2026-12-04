@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "attributes": {
+    "platform": [
+      "web",
+      "macos"
+    ],
+    "mode": [
+      "single",
+      "batch"
+    ],
+    "telemetry": [
+      true,
+      false
+    ],
+    "outcome": [
+      "started",
+      "completed",
+      "failed",
+      "cancelled",
+      "interrupted"
+    ],
+    "stage": [
+      "preparing",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7"
+    ],
+    "duration_bucket": [
+      "under_1m",
+      "1_to_5m",
+      "5_to_15m",
+      "15_to_60m",
+      "over_60m"
+    ],
+    "role": [
+      "damaged",
+      "reference",
+      "lrv"
+    ],
+    "action": [
+      "app_opened",
+      "files_selected",
+      "selection_failed",
+      "setup_ready",
+      "retry_clicked",
+      "cancel_clicked",
+      "stop_clicked",
+      "details_opened",
+      "download_clicked",
+      "new_recovery",
+      "reference_changed",
+      "lrv_changed"
+    ]
+  },
+  "metrics": {
+    "gopro.usage": [
+      "action",
+      "role",
+      "mode"
+    ],
+    "gopro.recovery": [
+      "outcome",
+      "mode",
+      "telemetry",
+      "stage",
+      "duration_bucket"
+    ],
+    "gopro.videos.repaired": [
+      "mode",
+      "telemetry"
+    ]
+  },
+  "required": {
+    "gopro.usage": [
+      "action"
+    ],
+    "gopro.recovery": [
+      "outcome",
+      "mode",
+      "telemetry"
+    ],
+    "gopro.videos.repaired": [
+      "mode",
+      "telemetry"
+    ]
+  },
+  "consent_version": 2
+}

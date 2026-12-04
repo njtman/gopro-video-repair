@@ -1,0 +1,7 @@
+**
+!docker/
+!docker/ci.Dockerfile
+!docker/build-ci-x265.sh
+!docker/build-ffmpeg.sh
+!docker/bundle-ci-tools.py
+!BUILD-LICENSE

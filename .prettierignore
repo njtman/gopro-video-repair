@@ -1,0 +1,17 @@
+# Generated, bundled and third-party material is not an editor/formatter target.
+**/node_modules/**
+**/target/**
+**/gen/**
+**/.local-build/**
+.venv/**
+.ruff_cache/**
+apps/ui/sentry-sdk.js
+apps/desktop/notices/**
+apps/server/WEB_NOTICES.txt
+**/sources/**
+**/LICENSE*
+**/COPYING*
+BUILD-LICENSE
+**/*.md
+**/*.txt
+**/*.lock

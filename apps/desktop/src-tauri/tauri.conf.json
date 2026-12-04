@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GoPro Video Repair",
+  "version": "0.1.0",
+  "identifier": "com.njtman.gopro-recovery.experiment",
+  "build": { "frontendDist": "../../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "GoPro Video Repair", "width": 720, "height": 800, "minWidth": 560, "minHeight": 620 }],
+    "security": { "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost https://*.ingest.us.sentry.io" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "macOS": { "minimumSystemVersion": "27.0", "signingIdentity": "-" }
+  }
+}

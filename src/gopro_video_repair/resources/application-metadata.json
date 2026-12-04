@@ -1,0 +1,5 @@
+{
+  "environment": "development",
+  "release": "gopro-video-repair@0.1.0",
+  "environments": ["development", "beta", "production"]
+}

@@ -1,0 +1,145 @@
+name: Container
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a private SHA-tagged image (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: Container (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      GOPRO_DOCKER_IMAGE: gopro-recovery:test
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      PYTHONOPTIMIZE: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Install pinned fixture tools
+        uses: ./.github/actions/ci-tools
+
+      - name: Build runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          platforms: linux/${{ matrix.arch }}
+          tags: gopro-recovery:test
+          build-args: |
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=container-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=container-${{ matrix.arch }}
+      - name: Test real container entrypoint
+        id: tests
+        env:
+          GOPRO_CI_REPORT: ${{ runner.temp }}/container-results.json
+        run: make test-container
+      - name: Publish test summary
+        if: always()
+        env:
+          GOPRO_TEST_STEP_OUTCOME: ${{ steps.tests.outcome }}
+          GOPRO_CI_REPORT: ${{ runner.temp }}/container-results.json
+        run: |
+          if [[ -f tests/run_ci.py ]]; then
+            python3 -B tests/run_ci.py --summary-only "$GOPRO_CI_REPORT"
+          else
+            echo 'Container checkout failed; tests did not run.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build combined web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: web
+          load: true
+          platforms: linux/${{ matrix.arch }}
+          tags: gopro-video-repair-web:test
+          cache-from: type=gha,scope=container-${{ matrix.arch }}
+      - name: Test combined web service
+        id: web-tests
+        env:
+          GOPRO_WEB_DOCKER_IMAGE: gopro-video-repair-web:test
+          GOPRO_CI_REPORT: ${{ runner.temp }}/web-container-results.json
+        run: python3 -B tests/run_ci.py
+      - name: Publish web test summary
+        if: always()
+        env:
+          GOPRO_TEST_STEP_OUTCOME: ${{ steps.web-tests.outcome }}
+          GOPRO_CI_REPORT: ${{ runner.temp }}/web-container-results.json
+        run: |
+          if [[ -f tests/run_ci.py ]]; then
+            python3 -B tests/run_ci.py --summary-only "$GOPRO_CI_REPORT"
+          else
+            echo 'Container checkout failed; web tests did not run.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    name: Publish private multi-platform image
+    needs: test
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Check private package and compute image tags
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 docker/registry.py prepare
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish tested platforms
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            REVISION=${{ github.sha }}
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: |
+            type=gha,scope=container-amd64
+            type=gha,scope=container-arm64
+      - name: Verify package privacy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 docker/registry.py verify

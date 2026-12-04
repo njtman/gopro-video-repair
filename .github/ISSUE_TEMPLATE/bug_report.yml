@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem without sharing private media.
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Do not upload footage, LRVs, GPS, credentials or raw diagnostic dumps.
+        Use synthetic examples and sanitized errors. For vulnerabilities, follow
+        .github/SECURITY.md rather than filing a public report.
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and platform
+      description: App version or commit; macOS app, web or CLI; OS and architecture.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: What happened?
+      description: Steps, expected result and actual result. Describe camera settings without attaching media.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics (optional)
+      description: Relevant error excerpt only. Remove filenames, paths, GPS and other personal information.

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gopro-video-repair"
+version = "0.1.0"
+description = "Repair descriptor-backed GoPro HEVC/AAC recordings"
+readme = "README.md"
+requires-python = ">=3.15"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE", "BUILD-LICENSE"]
+
+[project.scripts]
+gopro-video-repair = "gopro_video_repair.recovery:main"
+gopro-recovery-worker = "gopro_video_repair.worker:main"
+
+[project.optional-dependencies]
+dev = ["ruff==0.17.6", "shellcheck-py==0.11.0.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["gopro_video_repair*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+gopro_video_repair = ["resources/*.json"]
+
+[tool.ruff]
+target-version = "py315"
+line-length = 100
+extend-exclude = ["node_modules", "target", "gen", ".local-build"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]

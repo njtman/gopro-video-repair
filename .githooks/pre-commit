@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel)
+venv=${VENV:-"$root/.venv"}
+case "$venv" in /*) ;; *) venv="$root/$venv" ;; esac
+if [ ! -x "$venv/bin/python" ]; then
+    echo 'Commit lint needs dev tools. Run make setup PYTHON=python3.15 (or set VENV).' >&2
+    exit 1
+fi
+exec "$venv/bin/python" -B "$root/tools/git_hooks.py" check --venv "$venv"

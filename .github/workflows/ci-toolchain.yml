@@ -1,0 +1,104 @@
+name: CI toolchain
+
+on:
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: OS cache key (blank uses UTC month; use a date for an urgent refresh)
+        type: string
+        default: ''
+  pull_request:
+    branches: [main]
+    paths:
+      - docker/ci.Dockerfile
+      - docker/ci.Dockerfile.dockerignore
+      - docker/build-ci-x265.sh
+      - docker/build-ffmpeg.sh
+      - docker/bundle-ci-tools.py
+      - docker/use-ci-tools.sh
+      - .github/workflows/ci-toolchain.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-toolchain-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    name: Test toolchain (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      PYTHONOPTIMIZE: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Compute refresh version
+        id: refresh
+        env:
+          OVERRIDE: ${{ inputs.refresh }}
+        run: |
+          key=${OVERRIDE:-$(date -u +%Y-%m)}
+          [[ "$key" =~ ^[A-Za-z0-9._-]+$ ]]
+          echo "month=$key" >> "$GITHUB_OUTPUT"
+      - name: Build candidate dependencies
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/ci.Dockerfile
+          load: true
+          pull: true
+          tags: gopro-ci:candidate
+          platforms: linux/${{ matrix.arch }}
+          build-args: REFRESH=${{ steps.refresh.outputs.month }}
+          cache-from: type=gha,scope=ci-toolchain-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=ci-toolchain-${{ matrix.arch }}
+      - name: Extract candidate on native runner
+        run: bash docker/use-ci-tools.sh gopro-ci:candidate "$RUNNER_TEMP/gopro-ci-tools" --local
+      - name: Test current checkout
+        id: recovery
+        env:
+          GOPRO_CI_REPORT: ${{ runner.temp }}/toolchain-recovery.json
+        run: python3 -B tests/run_ci.py
+      - name: Build current runtime
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          platforms: linux/${{ matrix.arch }}
+          tags: gopro-recovery:test
+          cache-from: type=gha,scope=container-${{ matrix.arch }}
+      - name: Test runtime with candidate fixtures
+        id: container
+        env:
+          GOPRO_DOCKER_IMAGE: gopro-recovery:test
+          GOPRO_CI_REPORT: ${{ runner.temp }}/toolchain-container.json
+        run: python3 -B tests/run_ci.py
+      - name: Publish recovery test summary
+        if: always()
+        env:
+          GOPRO_TEST_STEP_OUTCOME: ${{ steps.recovery.outcome }}
+        run: python3 -B tests/run_ci.py --summary-only "$RUNNER_TEMP/toolchain-recovery.json"
+      - name: Publish container test summary
+        if: always()
+        env:
+          GOPRO_DOCKER_IMAGE: gopro-recovery:test
+          GOPRO_TEST_STEP_OUTCOME: ${{ steps.container.outcome }}
+        run: python3 -B tests/run_ci.py --summary-only "$RUNNER_TEMP/toolchain-container.json"

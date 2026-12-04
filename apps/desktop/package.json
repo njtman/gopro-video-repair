@@ -1,0 +1,21 @@
+{
+  "name": "gopro-recovery-desktop-experiment",
+  "version": "0.1.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run bundle:sentry-web && node scripts/build.cjs",
+    "prepare:bundle": "npm run bundle:sentry-web && node scripts/prepare-bundle.cjs",
+    "bundle:sentry-web": "node scripts/build-sentry-web.cjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "@sentry/browser": "^11.16.0"
+  }
+}

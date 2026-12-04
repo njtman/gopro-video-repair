@@ -1,0 +1,23 @@
+name: Install pinned macOS CI tools
+description: Build/cache the runtime's exact FFmpeg source with fixture encoders
+runs:
+  using: composite
+  steps:
+    - name: Cache native fixture tools
+      id: tools
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ~/.cache/gopro-native-ci-tools
+        key: macos-15-${{ runner.arch }}-ffmpeg-${{ hashFiles('apps/desktop/runtime-lock.json', 'apps/desktop/scripts/build-ffmpeg.sh', 'docker/build-ffmpeg.sh', 'docker/build-ci-x265.sh', '.github/actions/ci-tools-macos/*', 'LICENSE', 'BUILD-LICENSE') }}
+    - name: Install build tools on cache miss
+      if: steps.tools.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: brew install cmake pkgconf
+    - name: Prepare and verify native fixture tools
+      shell: bash
+      run: |
+        python3 -B "$GITHUB_ACTION_PATH/build.py" --prefix "$HOME/.cache/gopro-native-ci-tools"
+        echo "$HOME/.cache/gopro-native-ci-tools/ffmpeg/bin" >> "$GITHUB_PATH"

@@ -1,0 +1,26 @@
+[
+  {"name":"valid-stages", "valid":true, "events":[
+    {"event":"started"},
+    {"event":"stage","index":1,"total":7,"stage":"reading_reference"},
+    {"event":"stage","index":2,"total":7,"stage":"recovering_video"},
+    {"event":"stage","index":3,"total":7,"stage":"recovering_audio"},
+    {"event":"stage","index":4,"total":7,"stage":"checking_video"},
+    {"event":"stage","index":5,"total":7,"stage":"wrapping_video"},
+    {"event":"stage","index":6,"total":7,"stage":"muxing_output"},
+    {"event":"stage","index":7,"total":7,"stage":"validating_output"},
+    {"event":"completed"}
+  ]},
+  {"name":"fractional-rate", "valid":true, "events":[{"event":"completed","result":{"frame_rate":"30000/1001"}}]},
+  {"name":"non-rational-rate", "valid":false, "events":[{"event":"completed","result":{"frame_rate":"not-a-rate"}}]},
+  {"name":"zero-numerator", "valid":false, "events":[{"event":"completed","result":{"frame_rate":"0/1"}}]},
+  {"name":"zero-denominator", "valid":false, "events":[{"event":"completed","result":{"frame_rate":"30/0"}}]},
+  {"name":"integer-rate", "valid":false, "events":[{"event":"completed","result":{"frame_rate":"30"}}]},
+  {"name":"leading-zero-rate", "valid":false, "events":[{"event":"completed","result":{"frame_rate":"030/1"}}]},
+  {"name":"invalid-index", "valid":false, "events":[{"event":"stage","index":999,"total":7,"stage":"checking_video"},{"event":"completed"}]},
+  {"name":"mismatched-stage-name", "valid":false, "events":[{"event":"stage","index":1,"total":7,"stage":"checking_video"},{"event":"completed"}]},
+  {"name":"float-stage-total", "valid":false, "events":[{"event":"stage","index":1,"total":7.0,"stage":"reading_reference"},{"event":"completed"}]},
+  {"name":"boolean-stage-index", "valid":false, "events":[{"event":"stage","index":true,"total":7,"stage":"reading_reference"},{"event":"completed"}]},
+  {"name":"stage-after-terminal", "valid":false, "events":[{"event":"completed"},{"event":"stage","index":7,"total":7,"stage":"validating_output"}]},
+  {"name":"started-after-terminal", "valid":false, "events":[{"event":"completed"},{"event":"started"}]},
+  {"name":"duplicate-terminal", "valid":false, "events":[{"event":"completed"},{"event":"failed"}]}
+]

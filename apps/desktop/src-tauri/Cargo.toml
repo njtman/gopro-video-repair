@@ -1,0 +1,21 @@
+[package]
+name = "gopro-recovery-experiment"
+version = "0.1.0"
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+sentry = { version = "0.49.5", default-features = false, features = ["backtrace", "panic", "contexts", "transport", "metrics"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
