@@ -86,7 +86,7 @@ def archive(app, destination):
     run('/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', app, destination)
 
 
-def notarize(app, profile, output):
+def notarize(app, profile, output, keychain=None):
     app = app.resolve(strict=True)
     if output.resolve().is_relative_to(app):
         raise ValueError('Notarization output must be outside the signed app.')
@@ -95,20 +95,21 @@ def notarize(app, profile, output):
     output.mkdir(parents=True, exist_ok=False)
     submission_zip = output / 'submission.zip'
     archive(app, submission_zip)
-    result = run('/usr/bin/xcrun', 'notarytool', 'submit', submission_zip,
-                 '--keychain-profile', profile, '--output-format', 'json')
+    credentials = ['--keychain-profile', profile]
+    if keychain is not None:
+        credentials.extend(['--keychain', str(keychain)])
+    result = run('/usr/bin/xcrun', 'notarytool', 'submit', submission_zip, *credentials, '--output-format', 'json')
     receipt = json.loads(result.stdout)
     (output / 'submission.json').write_text(json.dumps(receipt, indent=2) + '\n')
     submission_id = receipt['id']
     print(f'Apple submission: {submission_id}. Receipts: {output}', flush=True)
     result = subprocess.run(['/usr/bin/xcrun', 'notarytool', 'wait', submission_id,
-                             '--keychain-profile', profile, '--output-format', 'json',
+                             *credentials, '--output-format', 'json',
                              '--timeout', '30m'], capture_output=True, text=True)
     (output / 'result.json').write_text(result.stdout)
     if result.returncode:
         raise RuntimeError(f'Notarization did not finish successfully. Resume using the submission ID in {output}.\n{result.stderr}')
-    run('/usr/bin/xcrun', 'notarytool', 'log', submission_id, '--keychain-profile', profile,
-        output / 'notary-log.json')
+    run('/usr/bin/xcrun', 'notarytool', 'log', submission_id, *credentials, output / 'notary-log.json')
     if json.loads(result.stdout).get('status') != 'Accepted':
         raise RuntimeError(f'Apple did not accept the app. See {output / "notary-log.json"}.')
     run('/usr/bin/xcrun', 'stapler', 'staple', app)
@@ -137,6 +138,7 @@ def main():
     notary = commands.add_parser('notarize', help='Upload to Apple, staple, verify and ZIP.')
     notary.add_argument('app', type=Path)
     notary.add_argument('--keychain-profile', required=True)
+    notary.add_argument('--keychain', type=Path, help='Keychain containing the notarization profile.')
     notary.add_argument('--output-dir', type=Path, required=True)
     args = parser.parse_args()
     if sys.platform != 'darwin':
@@ -147,7 +149,7 @@ def main():
         elif args.command == 'verify':
             report = verify(args.app, args.notarized)
         else:
-            report = notarize(args.app, args.keychain_profile, args.output_dir)
+            report = notarize(args.app, args.keychain_profile, args.output_dir, args.keychain)
         print(json.dumps(report, indent=2))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f'{error.cmd[0]} failed:\n{error.stderr or error.stdout}\n')
