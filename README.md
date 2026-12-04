@@ -68,11 +68,11 @@ motion metadata** when present.
 
 | Option | What you need | Guide |
 | --- | --- | --- |
-| macOS app | Apple Silicon, macOS 27 or newer; Python and FFmpeg are bundled | [Build and test the app](docs/development.md#macos-app) |
+| macOS app | Apple Silicon, macOS 27 or newer; Python and FFmpeg/ffprobe are bundled | [GitHub Releases](https://github.com/njtman/gopro-video-repair/releases) · [Build from source](docs/development.md#macos-app) |
 | Web app (Docker) | Docker with Compose; use the app in your browser | [Start the web app](docs/web-service.md) |
 | Command line | Python 3.15 and FFmpeg/ffprobe, or Docker | [Python CLI](docs/recovery.md) · [Docker CLI](docs/docker.md) |
 
-The macOS app is currently a development build, ad-hoc signed and not notarized.
+The macOS release workflow produces a signed and notarized ZIP.
 The Docker options include Python and FFmpeg/ffprobe.
 
 Allow roughly three times the damaged file size in additional working space;
