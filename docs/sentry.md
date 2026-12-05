@@ -25,7 +25,7 @@ Changing usage sharing alone does not revoke crash-report consent.
 | `GOPRO_SENTRY_WEB_DSN` | Web server startup; browser receives its DSN only after crash opt-in |
 | `GOPRO_SENTRY_BACKEND_DSN` | Web server and host-reported worker failures; embedded in macOS builds |
 | `GOPRO_APP_ENVIRONMENT` | `development` (default), `beta`, or `production` |
-| `GOPRO_APP_RELEASE` | Release identity; default `gopro-video-repair@0.1.0` |
+| `GOPRO_APP_RELEASE` | Release identity; default `gopro-video-repair@0.1.1` |
 
 Hosts pass the same environment/release to their interface and workers.
 Production is never inferred from an optimized build; set both identity variables
