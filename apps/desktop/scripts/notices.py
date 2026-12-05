@@ -17,13 +17,10 @@ def digest(path):
 
 
 def inputs():
-    # The desktop notice build includes Rust, Python and browser SDK inputs.
-    runtime_lock = json.loads((DESKTOP / 'runtime-lock.json').read_text())
+    # The desktop notice build includes Rust, native runtime and browser SDK inputs.
     return {'cargo_lock': digest(DESKTOP / 'src-tauri/Cargo.lock'),
             'runtime_lock': digest(DESKTOP / 'runtime-lock.json'),
-            'npm_lock': digest(DESKTOP / 'package-lock.json'),
-            'sentry_requirements': digest(ROOT / 'requirements/reporting.txt'),
-            'python_wheels': {item['name']: item['sha256'] for item in runtime_lock['sentry_python_packages']}}
+            'npm_lock': digest(DESKTOP / 'package-lock.json')}
 
 
 class PlainText(HTMLParser):
@@ -94,20 +91,10 @@ def prepare(bundle, python_archive):
         for member in archive:
             if member.isfile() and member.name.startswith('python/licenses/'):
                 sections.append((member.name, archive.extractfile(member).read().decode()))
-    # Keep original installed Python/pip/vendor copyright and license notices.
+    # Keep original copyright and license notices from the shipped Python tree.
     for path in sorted((bundle / 'python').rglob('*')):
         if path.is_file() and path.name.lower().startswith(('license', 'licence', 'copying', 'notice', 'copyright')):
             sections.append(('Python: ' + str(path.relative_to(bundle / 'python')), path.read_text()))
-    site_packages = bundle / 'python/lib' / ('python' + '.'.join(lock['python']['version'].split('.')[:2])) / 'site-packages'
-    for package in lock['sentry_python_packages']:
-        dist_info = package['name'].replace('-', '_') + '-' + package['version'] + '.dist-info'
-        licenses = [path for path in sorted((site_packages / dist_info / 'licenses').glob('*'))
-                    if path.is_file() and path.name.lower().startswith(('license', 'licence', 'copying'))]
-        if not licenses:
-            raise ValueError('Missing license text for bundled Python dependency: ' + package['name'])
-        for path in licenses:
-            sections.append(('Python package ' + package['name'] + ' ' + package['version'] + ': ' + path.name,
-                             path.read_text()))
     for name in ('COPYING.LGPLv2.1', 'LICENSE.md'):
         sections.append(('FFmpeg ' + lock['ffmpeg']['version'] + ': ' + name,
                          (bundle / 'ffmpeg/source' / name).read_text()))
@@ -150,11 +137,11 @@ def prepare(bundle, python_archive):
     source_names = sorted(p.name for p in (destination / 'sources').glob('*.crate'))
     intro = ('GoPro Video Repair — Licenses & acknowledgments\n\n'
         'This software uses FFmpeg under LGPL 2.1 or later, CPython and its native dependencies, '
-        'Tauri and Rust libraries, Sentry browser and Python SDKs, urllib3 and certifi under their respective licenses.\n'
+        'Tauri and Rust libraries, and Sentry SDKs under their respective licenses.\n'
         'Original copyright notices, license texts and source information follow. '
         'The system fonts, WebKit and macOS frameworks are supplied by macOS.\n\n'
         'MPL source code is included under Contents/Resources/recovery/notices/sources '
-        'under the MPL 2.0 terms printed below. Python vendor sources remain in the Python runtime.\n'
+        'under the MPL 2.0 terms printed below.\n'
         'Included MPL archives: ' + ', '.join(source_names) + '\n\n')
     document = intro + '\n\n'.join('===== ' + '\n'.join(headings) + ' =====\n' + text for text, headings in grouped.items())
     (destination / 'ACKNOWLEDGMENTS.txt').write_text(document)

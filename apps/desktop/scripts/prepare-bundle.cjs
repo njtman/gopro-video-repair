@@ -47,6 +47,48 @@ async function download(url, destination, checksum) {
   fs.renameSync(destination + '.partial', destination);
 }
 
+function linkedLibraries(file) {
+  return cp.execFileSync('/usr/bin/otool', ['-L', file], { encoding: 'utf8' })
+    .split('\n').slice(1).map(line => line.trim().split(' (compatibility version')[0]).filter(Boolean);
+}
+
+function trimPython(python, version) {
+  const bin = path.join(python, 'bin');
+  const lib = path.join(python, 'lib');
+  const stdlib = path.join(lib, 'python' + version);
+  const extensions = path.join(stdlib, 'lib-dynload');
+  const tkinter = name => name.startsWith('_tkinter.') && name.endsWith('.so');
+  const modules = fs.readdirSync(extensions);
+  const unusedLibraries = new Set([
+    'libpython' + version + '.dylib',
+    ...fs.readdirSync(lib).filter(name => /^libtcl\d.*\.dylib$/.test(name)),
+  ]);
+  // The worker runs the standalone interpreter rather than embedding libpython
+  // or opening a Tcl/Tk GUI. Recheck linkage when the pinned runtime changes.
+  const retainedCode = [path.join(bin, 'python' + version),
+    ...modules.filter(name => name.endsWith('.so') && !tkinter(name)).map(name => path.join(extensions, name))];
+  for (const file of retainedCode) {
+    for (const dependency of linkedLibraries(file)) {
+      if (unusedLibraries.has(path.basename(dependency))) {
+        throw new Error(`Retained Python code needs ${dependency}: ${file}`);
+      }
+    }
+  }
+  const unusedFiles = [
+    path.join(python, 'include'),
+    path.join(python, 'share', 'man'),
+    ...['idle3', 'idle' + version, 'pip', 'pip3', 'pip' + version, 'python3-config', 'python' + version + '-config']
+      .map(name => path.join(bin, name)),
+    ...['ensurepip', 'idlelib', 'site-packages', 'tkinter', 'turtle.py', 'turtledemo', 'venv', 'config-' + version + '-darwin']
+      .map(name => path.join(stdlib, name)),
+    ...modules.filter(tkinter).map(name => path.join(extensions, name)),
+    ...[...unusedLibraries, 'pkgconfig',
+      ...fs.readdirSync(lib).filter(name => /^(?:tcl|tk|itcl|thread)\d+(?:\.\d+)*$/.test(name))]
+      .map(name => path.join(lib, name)),
+  ];
+  for (const file of unusedFiles) fs.rmSync(file, { recursive: true, force: true });
+}
+
 function relocateFFmpeg(prefix) {
   const libdir = path.join(prefix, 'lib');
   const libraries = fs.readdirSync(libdir).filter(name => name.endsWith('.dylib') && !fs.lstatSync(path.join(libdir, name)).isSymbolicLink());
@@ -54,9 +96,7 @@ function relocateFFmpeg(prefix) {
   for (const file of [...libraries.map(name => path.join(libdir, name)), ...executables]) {
     const library = path.dirname(file) === libdir;
     if (library) run('/usr/bin/install_name_tool', ['-id', '@loader_path/' + path.basename(file), file]);
-    const dependencies = cp.execFileSync('/usr/bin/otool', ['-L', file], { encoding: 'utf8' })
-      .split('\n').slice(1).map(line => line.trim().split(' (compatibility version')[0]).filter(Boolean);
-    for (const dependency of dependencies) {
+    for (const dependency of linkedLibraries(file)) {
       if (dependency.startsWith(prefix + '/lib/')) {
         run('/usr/bin/install_name_tool', ['-change', dependency,
           (library ? '@loader_path/' : '@executable_path/../lib/') + path.basename(dependency), file]);
@@ -89,17 +129,11 @@ async function prepare() {
   await download(lock.python.url, pythonArchive, lock.python.sha256);
   if (!fs.existsSync(path.join(bundle, 'python/bin/python3'))) run('/usr/bin/tar', ['-xzf', pythonArchive, '-C', bundle]);
 
-  // Sentry is pure Python. Install only the three pinned, hash-verified wheels
-  // needed by the recovery worker into the embedded interpreter.
-  const python = path.join(bundle, 'python/bin/python3');
-  const sitePackages = path.join(bundle, 'python/lib', 'python' + lock.python.version.split('.').slice(0, 2).join('.') , 'site-packages');
+  const pythonVersion = lock.python.version.split('.').slice(0, 2).join('.');
+  trimPython(path.join(bundle, 'python'), pythonVersion);
+  // The desktop host owns reporting. The worker needs only the recovery package.
+  const sitePackages = path.join(bundle, 'python/lib', 'python' + pythonVersion, 'site-packages');
   fs.mkdirSync(sitePackages, { recursive: true });
-  for (const dependency of lock.sentry_python_packages) {
-    const wheel = path.join(downloads, dependency.name + '-' + dependency.version + '.whl');
-    await download(dependency.url, wheel, dependency.sha256);
-    const extract = 'import pathlib,sys,zipfile; root=pathlib.Path(sys.argv[2]).resolve(); z=zipfile.ZipFile(sys.argv[1]); names=z.namelist(); assert all((root/n).resolve().is_relative_to(root) for n in names); z.extractall(root)';
-    run(python, ['-B', '-c', extract, wheel, sitePackages]);
-  }
 
   const ffmpegArchive = path.join(downloads, 'ffmpeg-' + lock.ffmpeg.version + '.tar.xz');
   await download(lock.ffmpeg.url, ffmpegArchive, lock.ffmpeg.sha256);
@@ -119,11 +153,13 @@ async function prepare() {
     fs.copyFileSync(recipe, path.join(ffmpeg, 'source/build-ffmpeg.sh'));
     fs.writeFileSync(receipt, JSON.stringify({ ...lock.ffmpeg, recipe_sha256: recipeHash }, null, 2) + '\n');
   }
+  for (const name of ['include', 'lib/pkgconfig', 'share/ffmpeg/examples']) {
+    fs.rmSync(path.join(ffmpeg, name), { recursive: true, force: true });
+  }
   const engine = path.join(bundle, 'engine');
   fs.rmSync(engine, { recursive: true, force: true });
   fs.mkdirSync(engine, { recursive: true });
   const applicationPackage = path.join(sitePackages, 'gopro_video_repair');
-  fs.rmSync(applicationPackage, { recursive: true, force: true });
   fs.cpSync(path.join(root, 'src/gopro_video_repair'), applicationPackage, {
     recursive: true, filter: name => !name.includes('__pycache__') && !name.endsWith('.pyc'),
   });
@@ -142,12 +178,9 @@ async function prepare() {
   fs.writeFileSync(path.join(bundle, 'manifest.json'), JSON.stringify({ ...lock,
     engine_sha256: digest(path.join(applicationPackage, 'recovery.py')),
     worker_sha256: digest(path.join(applicationPackage, 'worker.py')),
-    reporting_sha256: digest(path.join(applicationPackage, 'reporting.py')),
     notices_inputs: { cargo_lock: digest(path.join(desktop, 'src-tauri/Cargo.lock')),
       runtime_lock: digest(path.join(desktop, 'runtime-lock.json')),
-      npm_lock: digest(path.join(desktop, 'package-lock.json')),
-      sentry_requirements: digest(path.join(root, 'requirements/reporting.txt')),
-      python_wheels: Object.fromEntries(lock.sentry_python_packages.map(item => [item.name, item.sha256])) },
+      npm_lock: digest(path.join(desktop, 'package-lock.json')) },
     notices_sources: fs.readdirSync(path.join(bundle, 'notices/sources')).sort(),
     build_host: buildHost,
     minimum_macos: lock.minimum_macos,
