@@ -106,8 +106,10 @@ def check(app):
     assert metadata['LSMinimumSystemVersion'] == manifest['minimum_macos'], metadata.get('LSMinimumSystemVersion')
     current_macos = run('/usr/bin/sw_vers', '-productVersion').stdout.strip()
     assert tuple(map(int, current_macos.split('.'))) >= tuple(map(int, manifest['minimum_macos'].split('.')))
-    canonical = bundle / 'python/bin' / ('python' + '.'.join(manifest['python']['version'].split('.')[:2]))
+    python_version = '.'.join(manifest['python']['version'].split('.')[:2])
+    canonical = bundle / 'python/bin' / ('python' + python_version)
     assert canonical.is_file() and not canonical.is_symlink()
+    assert not (bundle / 'python/lib' / f'libpython{python_version}.dylib').exists(), 'Unused libpython was bundled'
     for name in ('python', 'python3'):
         alias = bundle / 'python/bin' / name
         assert alias.is_symlink(), f'Python alias was materialized as a duplicate: {alias}'
@@ -119,7 +121,7 @@ def check(app):
             assert not Path(os.readlink(path)).is_absolute(), path
             assert path.resolve(strict=True).is_relative_to(bundle), path
             links.append(str(path.relative_to(bundle)))
-    package = bundle / 'python/lib' / ('python' + '.'.join(manifest['python']['version'].split('.')[:2])) / 'site-packages/gopro_video_repair'
+    package = bundle / 'python/lib' / ('python' + python_version) / 'site-packages/gopro_video_repair'
     for filename, field in (('recovery.py', 'engine_sha256'), ('worker.py', 'worker_sha256')):
         if hashlib.sha256((package / filename).read_bytes()).hexdigest() != manifest[field]:
             raise RuntimeError('Packaged engine does not match its build manifest: ' + filename)
@@ -147,6 +149,11 @@ def check(app):
                 raise RuntimeError(f'External build-machine dependency: {path}: {dependency}')
     clean_environment = {'PATH': '/usr/bin:/bin', 'PYTHONUTF8': '1',
                          'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONOPTIMIZE': '0'}
+    run(python, '-I', '-B', '-c', """
+from importlib.util import find_spec
+for module in ('pip', 'ensurepip', 'tkinter', '_tkinter', 'sentry_sdk', 'urllib3', 'certifi'):
+    assert find_spec(module) is None, f'Unused desktop module was bundled: {module}'
+""", env=clean_environment)
     cases = []
     with tempfile.TemporaryDirectory(prefix='gopro-packaged-check-') as name:
         directory = Path(name)

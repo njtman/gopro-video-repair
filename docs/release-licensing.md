@@ -13,10 +13,10 @@ Settings → **Licenses & acknowledgments** opens a local document containing
 license texts, copyright/author attribution and source information. The file is
 `Contents/Resources/recovery/notices/ACKNOWLEDGMENTS.txt` inside the app.
 
-- Python native dependency notices come from the matching, hash-pinned standalone
-  build. Python, pip and vendor notices remain in the runtime and are included in
-  the consolidated document. Vendored Python sources and certificate data remain
-  available in `recovery/python/lib/python3.15/site-packages/pip/_vendor`.
+- CPython and native dependency notices come from the matching, hash-pinned
+  standalone build and the bundled Python runtime. The desktop host handles
+  reporting, and the bundled worker uses the recovery package and Python
+  standard library.
 - Rust notices are generated with cargo-about from Cargo.lock for Apple Silicon.
   Original additional NOTICE files and the Rust standard-library copyright report
   are included. Identical texts are consolidated while retaining attribution.

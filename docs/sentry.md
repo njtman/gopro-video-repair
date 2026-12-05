@@ -52,8 +52,10 @@ GOPRO_SENTRY_BACKEND_DSN='https://public-key@example.ingest.sentry.io/project-id
 ```
 
 Those DSNs are placeholders; supply your project's real values. Recovery works
-without them. `requirements/reporting.txt` pins hashes; the desktop runtime lock pins
-the bundled equivalents. Routine tests/CI should not use reporting DSNs.
+without them. `requirements/reporting.txt` pins the web backend dependencies.
+The macOS worker uses the Python standard library and recovery package, while
+the native host and interface handle macOS reporting. Routine tests and CI run
+with reporting disabled.
 
 ## Data policy
 
