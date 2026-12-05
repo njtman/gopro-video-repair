@@ -98,6 +98,11 @@ See [distribution notices](release-licensing.md) before shipping binaries.
 
 ### GitHub macOS releases
 
+Prepare a version bump with `make bump-version VERSION=0.1.2` using the
+intended release version, then merge that change into `main`. The command
+updates the app version, package metadata, lockfiles, and reporting defaults.
+CI checks that they agree with the Tauri version.
+
 Run **macOS release** in GitHub Actions. Leave **create_draft** off for an
 unsigned build and packaged recovery check on the selected branch. To stage a
 release, run from `main` with **create_draft** on and approve the

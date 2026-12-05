@@ -5,10 +5,11 @@ NODE ?= node
 IMAGE ?= $(GOPRO_DOCKER_IMAGE)
 CARGO ?= cargo
 
-.PHONY: help setup hooks-install hooks-uninstall check lint lint-python lint-js lint-shell lint-native test test-python test-ui test-browser test-native test-container test-package test-wheel audit-npm format format-check
+.PHONY: help setup hooks-install hooks-uninstall bump-version check-version check lint lint-python lint-js lint-shell lint-native test test-python test-ui test-browser test-native test-container test-package test-wheel audit-npm format format-check
 
 help:
 	@printf '%s\n' 'make hooks-install     Enable optional staged lint before commits (hooks-uninstall removes it)'
+	@printf '%s\n' 'make bump-version VERSION=0.1.2  Update application and package versions' 'make check-version              Check for version drift'
 	@printf '%s\n' 'make setup             Install pinned dev tools (use Python 3.15 / Node 22.13+)' 'make check             Lint Python/JS/shell and run fast UI/adapter tests' 'make test              Python + UI + Chromium integration (needs FFmpeg and browser setup)' 'make test-python       Existing host/engine/server suites' 'make test-ui           Fast dependency-free Node suites' 'make test-browser      Real Chromium suites' 'make lint-native       Clippy correctness (NATIVE_BUILD=/path/to/build)' 'make test-native       Rust tests (NATIVE_BUILD=/path/to/build)' 'make test-container    Runtime tests (IMAGE=gopro-recovery:local)' 'make test-package      Packaged macOS checks (APP="/path/to/App.app")' 'make test-wheel        Installed Python wheel checks' 'make audit-npm         Review npm advisories in all three lockfiles (network required)' 'make format[-check]    Opt-in formatting; existing style baseline is not a release gate'
 
 setup:
@@ -21,7 +22,14 @@ hooks-install:
 hooks-uninstall:
 	"$(PYTHON)" -B tools/git_hooks.py uninstall
 
-check: lint test-ui
+bump-version: export GOPRO_RELEASE_VERSION = $(VERSION)
+bump-version:
+	"$(PYTHON)" -B tools/release_version.py --version="$$GOPRO_RELEASE_VERSION"
+
+check-version:
+	"$(PYTHON)" -B tools/release_version.py --check
+
+check: check-version lint test-ui
 lint: lint-python lint-js lint-shell
 lint-python:
 	"$(VENV)/bin/ruff" check .
