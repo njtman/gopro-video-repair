@@ -6,8 +6,6 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const cp = require('node:child_process');
-const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
 
 const desktop = path.resolve(__dirname, '..');
 const root = path.resolve(desktop, '../..');
@@ -37,14 +35,18 @@ function versionAtLeast(actual, minimum) {
   return true;
 }
 
-async function download(url, destination, checksum) {
+function download(url, destination, checksum) {
   if (fs.existsSync(destination) && digest(destination) === checksum) return;
-  console.log('Downloading', url);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error('Download failed: ' + response.status + ' ' + url);
-  await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination + '.partial'));
-  if (digest(destination + '.partial') !== checksum) throw new Error('Checksum mismatch: ' + url);
-  fs.renameSync(destination + '.partial', destination);
+  const partial = destination + '.partial';
+  try {
+    run('/usr/bin/curl', ['--fail', '--location', '--silent', '--show-error',
+      '--retry', '3', '--retry-all-errors', '--connect-timeout', '30',
+      '--proto', '=https', '--proto-redir', '=https', '--output', partial, url]);
+    if (digest(partial) !== checksum) throw new Error('Checksum mismatch: ' + url);
+    fs.renameSync(partial, destination);
+  } finally {
+    fs.rmSync(partial, { force: true });
+  }
 }
 
 function linkedLibraries(file) {
@@ -126,7 +128,7 @@ async function prepare() {
   fs.mkdirSync(bundle, { recursive: true });
   const downloads = path.join(build, 'downloads'); fs.mkdirSync(downloads, { recursive: true });
   const pythonArchive = path.join(downloads, 'python-' + lock.python.version + '.tar.gz');
-  await download(lock.python.url, pythonArchive, lock.python.sha256);
+  download(lock.python.url, pythonArchive, lock.python.sha256);
   if (!fs.existsSync(path.join(bundle, 'python/bin/python3'))) run('/usr/bin/tar', ['-xzf', pythonArchive, '-C', bundle]);
 
   const pythonVersion = lock.python.version.split('.').slice(0, 2).join('.');
@@ -136,7 +138,7 @@ async function prepare() {
   fs.mkdirSync(sitePackages, { recursive: true });
 
   const ffmpegArchive = path.join(downloads, 'ffmpeg-' + lock.ffmpeg.version + '.tar.xz');
-  await download(lock.ffmpeg.url, ffmpegArchive, lock.ffmpeg.sha256);
+  download(lock.ffmpeg.url, ffmpegArchive, lock.ffmpeg.sha256);
   const ffmpeg = path.join(bundle, 'ffmpeg');
   const receipt = path.join(ffmpeg, 'source/runtime-lock.json');
   const recipe = path.join(__dirname, 'build-ffmpeg.sh');
@@ -171,7 +173,7 @@ async function prepare() {
   const aboutVersion = cp.execFileSync('cargo', ['about', '--version'], { encoding: 'utf8' }).trim();
   if (aboutVersion !== 'cargo-about 0.9.3') throw new Error('Install cargo-about: cargo install cargo-about --version 0.9.3 --locked --features cli');
   const licenseArchive = path.join(downloads, 'python-license-source.tar.zst');
-  await download(lock.python.license_archive.url, licenseArchive, lock.python.license_archive.sha256);
+  download(lock.python.license_archive.url, licenseArchive, lock.python.license_archive.sha256);
   run('cargo', ['fetch', '--locked', '--target', lock.target, '--manifest-path', path.join(desktop, 'src-tauri/Cargo.toml')]);
   run(path.join(bundle, 'python/bin/python3'), ['-B', path.join(__dirname, 'notices.py'),
     '--bundle', bundle, '--python-archive', licenseArchive]);
