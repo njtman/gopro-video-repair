@@ -154,10 +154,15 @@ dialog>div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; m
 
 #settings-dialog .display-settings { display:grid; gap:14px; margin:18px 0; }
 #settings-dialog .appearance-setting { justify-content:space-between; font-size:13px; }
-#donation-prompt { margin:14px 0; padding:12px; border:1px solid var(--line); border-radius:7px; background:var(--surface); }
+#donation-prompt { margin:14px 0; padding:12px; border:1px solid var(--line); border-inline-start:3px solid #ffdd00; border-radius:7px; background:var(--surface); }
 #donation-prompt .project-links { margin-top:8px; }
 .project-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; font-size:13px; }
-.project-action { display:inline-flex; align-items:center; min-height:36px; padding:6px 12px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--ink); font-weight:600; text-decoration:none; }
-.project-action.support-action { background:var(--tint); }
+.project-action { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); font-weight:600; text-decoration:none; }
+.project-action-icon { display:inline-grid; place-items:center; height:16px; width:16px; flex:none; }
+.feedback-icon { position:relative; width:15px; height:12px; border:1.5px solid currentColor; border-radius:4px; margin-bottom:2px; }
+.feedback-icon::after { content:''; position:absolute; inset:auto auto -4px 2px; width:4px; height:5px; border-inline-start:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:skewY(-38deg); background:var(--surface); }
+.coffee-icon::before { content:'☕︎'; font-size:18px; line-height:1; }
+.project-action.support-action { background:#ffdd00; border-color:#b69800; color:#241d00; }
+.project-action.support-action:hover { background:#ffe652; border-color:#8c7500; }
 .project-action:hover { border-color:var(--blue); }
 .project-links label { display:flex; align-items:center; gap:5px; }
