@@ -35,6 +35,8 @@ UI_ASSETS = {
     '/': ('index.html', 'text/html; charset=utf-8'),
     '/index.html': ('index.html', 'text/html; charset=utf-8'),
     '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
+    '/project-links.mjs': ('project-links.mjs', 'text/javascript; charset=utf-8'),
+    '/project-links.json': ('project-links.json', 'application/json'),
     '/acknowledgments.mjs': ('acknowledgments.mjs', 'text/javascript; charset=utf-8'),
     '/app.css': ('app.css', 'text/css; charset=utf-8'),
     '/brand-damaged.png': ('brand-damaged.png', 'image/png'),

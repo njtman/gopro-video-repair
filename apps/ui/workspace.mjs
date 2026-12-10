@@ -17,7 +17,7 @@ const element = (tag, text, className) => {
 
 // The view owns preparation; execution belongs to the server/native host, so a
 // browser window is never responsible for advancing a running queue.
-export async function initWorkspace({ adapter }) {
+export async function initWorkspace({ adapter, updateDonation }) {
   const web = adapter.platform === 'web';
   const transport = web ? new BatchWeb() : adapter;
   const root = document.getElementById('batch-panel');
@@ -292,6 +292,9 @@ export async function initWorkspace({ adapter }) {
       for (const clip of state.archive) { const row = element('li'); resultLink(row, clip); $('previous').append(row); }
     }
     $('previous-results').hidden = !state.archive.length;
+    const hasOutput = state.snapshot?.clips.some(clip => clip.status === 'completed' &&
+      (web ? downloadPath(clip) : clip.result?.output));
+    updateDonation(hasOutput ? state.snapshot.id : null);
     if (web) renderUploads();
     renderTechnical();
     if (focusedRow && focusIndex >= 0) {

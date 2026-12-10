@@ -10,6 +10,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = process.env.GOPRO_BROWSER_ROOT || path.resolve(here, '../..');
 const key = 'gopro-recovery-appearance-v1';
 const assets = new Set(['index.html', 'appearance.js', 'app.css', 'app.js', 'usage-ui.mjs', 'acknowledgments.mjs', 'adapter.mjs', 'local-adapter.js', 'web-adapter.mjs', 'diagnostics.mjs', 'drop-targets.mjs', 'workspace.mjs', 'workspace-model.mjs', 'legacy-workspace.mjs', 'batch-web.mjs', 'recovery-messages.mjs', 'upload-progress.mjs', 'recovery-progress.mjs', 'i18n.mjs', 'locales/en.mjs', 'locales/fr.mjs', 'locales/es.mjs', 'locales/de.mjs', 'sentry-frontend.mjs', 'sentry-sdk.js', 'sentry-sdk-entry.mjs']);
+assets.add('project-links.mjs');
+assets.add('project-links.json');
+const contentTypes = { '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' };
 let server, browser, origin;
 
 before(async () => {
@@ -21,7 +24,7 @@ before(async () => {
     try {
       const data = await readFile(path.join(root, 'apps/ui', name));
       response.writeHead(200, {
-        'Content-Type': name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'text/javascript',
+        'Content-Type': contentTypes[path.extname(name)] || 'text/javascript',
         'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'",
       });
       response.end(data);

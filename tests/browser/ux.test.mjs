@@ -130,6 +130,7 @@ test('single recovery gives a brief actionable failure with technical details co
   await eventually(async () => assert.equal(await page.locator('#batch-start').isEnabled(), true));
   await page.locator('#batch-start').click();
   await eventually(async () => assert.equal(await page.locator('#batch-queue > li').getAttribute('data-status'), 'failed'));
+  assert.equal(await page.locator('#donation-prompt').isVisible(), false);
   const friendly = await page.locator('#batch-queue .batch-error').innerText();
   assert.ok(friendly.length < 700);
   assert.match(friendly, /choose|try|reference|file|supported|recover/i);
@@ -196,6 +197,59 @@ test('batch outcomes use readable symbols, prominent downloads and collapsed rea
   assert.equal(await page.locator('#batch-retry').isVisible(), true);
   await containedFooter(page);
   assert.deepEqual(errors, []);
+});
+
+test('donation reminders follow successful recoveries and a persistent opt-out', async t => {
+  const service = await server(t);
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const feedback = 'https://github.com/njtman/gopro-video-repair/issues';
+  const donation = 'https://buymeacoffee.com/tancer';
+  const page = await context.newPage();
+  await page.goto(service.url);
+  await page.locator('#batch-panel[aria-busy="false"]').waitFor();
+  const prompt = page.locator('#donation-prompt');
+  const damaged = path.join(fixture, 'GX000001.MP4');
+  const second = path.join(temporary, 'GX000002-donation.MP4');
+  await copyFile(damaged, second);
+  const recover = async clips => {
+    await prepareBatch(page, clips);
+    await page.locator('#batch-start').click();
+    await eventually(async () => {
+      assert.equal(await page.locator('#batch-queue [data-status="completed"]').count(), clips.length);
+      assert.equal(await page.locator('#batch-new').isVisible(), true);
+    });
+  };
+  const reset = async () => {
+    await page.locator('#batch-new').click();
+    await page.locator('#batch-cleanup-confirm').click();
+    await eventually(async () => assert.equal(await page.locator('#batch-queue > li').count(), 0));
+  };
+
+  assert.equal(await prompt.isVisible(), false);
+  await recover([damaged, second]);
+  assert.equal(await prompt.isVisible(), true);
+  assert.equal(await page.locator('#batch-queue .download-primary').count(), 2);
+  assert.equal(await page.locator('#donation-prompt-link').getAttribute('href'), donation);
+  await page.locator('#donation-dismiss').click();
+  assert.equal(await prompt.isVisible(), false);
+  await page.reload();
+  await page.locator('#batch-new').waitFor();
+  assert.equal(await prompt.isVisible(), false);
+
+  await reset();
+  await recover([damaged]);
+  assert.equal(await prompt.isVisible(), true);
+  await page.locator('#donation-opt-out').check();
+  await page.reload();
+  await page.locator('#batch-new').waitFor();
+  await reset();
+  await recover([damaged]);
+  assert.equal(await prompt.isVisible(), false);
+  await page.locator('#settings-open').click();
+  assert.equal(await page.locator('#feedback-link').getAttribute('href'), feedback);
+  assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), donation);
+  assert.equal(await page.locator('#donation-settings-link').isVisible(), true);
 });
 
 test('keyboard scrolling reaches file selection in a short browser window', async t => {
@@ -351,6 +405,7 @@ test('single and serial batch recovery share the same tracker and advance to the
   await eventually(async () => assert.match(await page.locator('#batch-stage-detail').textContent(), /Step 4 of 7/));
   await page.locator('#batch-stop').click();
   await eventually(async () => assert.equal(await page.locator('#batch-stage-name').textContent(), 'Recovery stopped'));
+  assert.equal(await page.locator('#donation-prompt').isVisible(), false);
   assert.equal(await page.locator('#batch-stage-track').isVisible(), false, 'Stopped clips do not show completed stages');
   assert.match(await page.locator('#batch-progress-context').textContent(), /2 cancelled/);
   await containedFooter(page);

@@ -34,6 +34,15 @@
         </span>
       </section>
       <ol id="batch-queue" aria-label="Recovery queue"></ol>
+      <section id="donation-prompt" aria-labelledby="donation-heading" hidden>
+        <h2 id="donation-heading">Support GoPro Video Repair</h2>
+        <div class="project-links">
+          <a id="donation-prompt-link" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+          <label><input id="donation-opt-out" type="checkbox"> Don’t remind me again</label>
+          <button id="donation-dismiss" type="button">Dismiss</button>
+        </div>
+        <p class="project-link-error hint" role="status" hidden>Could not open the link.</p>
+      </section>
       <section id="batch-previous-results" hidden><h2>Previously recovered in this recovery</h2><ul id="batch-previous"></ul></section>
       <p id="batch-lifecycle-hint" class="hint"></p>
     <details id="batch-storage">
@@ -106,6 +115,14 @@
         <button type="button" id="batch-clear-unused">Clear unused uploads</button>
         <button type="button" id="batch-clear-finished">Clear finished recoveries</button>
       </section>
+    <section aria-labelledby="project-links-heading">
+      <h3 id="project-links-heading">Feedback &amp; support</h3>
+      <div class="project-links">
+        <a id="feedback-link" target="_blank" rel="noopener noreferrer">Share feedback on GitHub</a>
+        <a id="donation-settings-link" target="_blank" rel="noopener noreferrer" hidden>Buy me a coffee</a>
+      </div>
+      <p class="project-link-error hint" role="status" hidden>Could not open the link.</p>
+    </section>
     <p><button type="button" id="acknowledgments-open" hidden>Licenses &amp; acknowledgments</button></p>
     <div><button type="button" id="settings-close">Close</button></div>
   </dialog>
