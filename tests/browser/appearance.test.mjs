@@ -78,6 +78,16 @@ test('System follows live OS changes while explicit Light/Dark overrides persist
   assert.deepEqual(errors, []);
 });
 
+test('Settings still opens when project link configuration cannot load', async t => {
+  const { page, errors } = await session(t);
+  await page.route('**/project-links.json', route => route.abort());
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Settings' }).isVisible(), true);
+  assert.equal(await page.locator('#feedback-link').isVisible(), false);
+  assert.deepEqual(errors, []);
+});
+
 test('stored preference is applied before the stylesheet loads, under script-src self', async t => {
   const { context, page, errors } = await session(t);
   await context.addInitScript(key => localStorage.setItem(key, 'dark'), key);

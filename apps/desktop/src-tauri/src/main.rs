@@ -18,9 +18,14 @@ use tauri_plugin_dialog::DialogExt;
 use worker::{Outcome, WorkerRequest, WorkerTools};
 
 #[tauri::command]
+fn project_links() -> Result<Value, String> {
+    serde_json::from_str(include_str!("../../../ui/project-links.json"))
+        .map_err(|_| "Project links are unavailable.".to_string())
+}
+
+#[tauri::command]
 async fn open_project_link(kind: String) -> Result<(), String> {
-    let links: Value = serde_json::from_str(include_str!("../../../ui/project-links.json"))
-        .map_err(|_| "Project links are unavailable.".to_string())?;
+    let links = project_links()?;
     let url = links.get(kind).and_then(Value::as_str)
         .filter(|url| url.starts_with("https://"))
         .ok_or_else(|| "Unknown project link.".to_string())?.to_owned();
@@ -309,7 +314,7 @@ fn main() {
         .manage(Mutex::new(reporting::State::default()))
         .invoke_handler(tauri::generate_handler![choose_file, choose_dropped_file, clear_lrv, start_recovery,
             cancel_recovery, choose_batch_files, choose_batch_dropped, start_batch, get_batch,
-            cancel_batch_current, stop_batch, set_appearance, acknowledgments, open_project_link, reporting_status,
+            cancel_batch_current, stop_batch, set_appearance, acknowledgments, project_links, open_project_link, reporting_status,
             set_crash_reporting, set_usage_analytics, set_reporting_consent, track_usage])
         .setup(|app| { reporting::restore(app.handle()); Ok(()) })
         .on_window_event(|window, event| {

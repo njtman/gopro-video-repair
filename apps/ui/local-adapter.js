@@ -5,6 +5,7 @@ const tauri = window.__TAURI__;
 export const adapter = {
   available: Boolean(tauri),
   acknowledgments: () => tauri.core.invoke('acknowledgments'),
+  projectLinks: () => tauri.core.invoke('project_links'),
   openProjectLink: kind => tauri.core.invoke('open_project_link', { kind }),
   reportingStatus: () => tauri.core.invoke('reporting_status'),
   setCrashReporting: enabled => tauri.core.invoke('set_crash_reporting', { enabled }),

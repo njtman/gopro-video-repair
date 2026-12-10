@@ -106,7 +106,7 @@ export const translated = {
   'The setting could not be saved. Recovery is unaffected.': 'Le réglage n’a pas pu être enregistré. La réparation n’est pas affectée.',
   'Privacy settings could not be loaded. Reporting remains off.': 'Les réglages de confidentialité n’ont pas pu être chargés. Les rapports restent désactivés.',
   'Feedback & support': 'Commentaires et soutien',
-  'Share feedback on GitHub': 'Donner votre avis sur GitHub',
+  'Report a bug or share feedback': 'Signaler un bug ou donner votre avis',
   'Support GoPro Video Repair': 'Soutenir GoPro Video Repair',
   'Buy me a coffee': 'Offrez-moi un café',
   'Don’t remind me again': 'Ne plus me le rappeler',

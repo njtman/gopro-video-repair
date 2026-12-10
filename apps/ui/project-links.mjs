@@ -1,12 +1,19 @@
-import links from './project-links.json' with { type: 'json' };
-
 const STORAGE_KEY = 'gopro-recovery-donation-v1';
+
+async function loadLinks(adapter) {
+  if (adapter.projectLinks) return adapter.projectLinks();
+  const response = await fetch(new URL('./project-links.json', import.meta.url));
+  if (!response.ok) throw new Error('Project links are unavailable.');
+  return response.json();
+}
 
 export function initProjectLinks(adapter) {
   const prompt = document.getElementById('donation-prompt');
   const checkbox = document.getElementById('donation-opt-out');
   let shownBatch = null;
   let optedOut = false;
+  let currentBatch = null;
+  let links = {};
 
   function preferences() {
     try { return JSON.parse(globalThis.localStorage.getItem(STORAGE_KEY)) || {}; }
@@ -34,10 +41,6 @@ export function initProjectLinks(adapter) {
     }
   }
 
-  configureLink('feedback-link', 'feedback');
-  configureLink('donation-settings-link', 'donation');
-  configureLink('donation-prompt-link', 'donation');
-
   checkbox.addEventListener('change', () => {
     optedOut = checkbox.checked;
     save();
@@ -47,7 +50,8 @@ export function initProjectLinks(adapter) {
     document.getElementById('settings-open').focus({ preventScroll: true });
   });
 
-  return batchId => {
+  function updateDonation(batchId) {
+    currentBatch = batchId;
     if (!batchId) { prompt.hidden = true; return; }
     const saved = preferences();
     if (!links.donation || optedOut || saved.optedOut || batchId === shownBatch || batchId === saved.shownBatch) return;
@@ -56,5 +60,15 @@ export function initProjectLinks(adapter) {
     checkbox.checked = false;
     prompt.querySelector('.project-link-error').hidden = true;
     prompt.hidden = false;
-  };
+  }
+
+  // External links are optional. Loading them must never block Settings or recovery.
+  void loadLinks(adapter).then(config => {
+    links = config;
+    configureLink('feedback-link', 'feedback');
+    configureLink('donation-settings-link', 'donation');
+    configureLink('donation-prompt-link', 'donation');
+    updateDonation(currentBatch);
+  }).catch(() => {});
+  return updateDonation;
 }

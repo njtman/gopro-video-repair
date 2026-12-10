@@ -391,6 +391,8 @@ for (const source of ['picker', 'drop']) for (const count of [1, 2]) test(`nativ
     } }, core: { invoke: async (command, args) => {
       globalThis.__batchNativeCalls.push({ command, args });
       if (command === 'set_appearance' || command === 'open_project_link') return;
+      if (command === 'project_links') return { feedback: 'https://github.com/njtman/gopro-video-repair/issues',
+        donation: 'https://buymeacoffee.com/tancer' };
       if (command === 'choose_batch_files' || command === 'choose_batch_dropped') return args.role === 'damaged'
         ? [handle('1', 'GX000001.MP4'), handle('2', 'GX000002.MP4')].slice(0, count)
         : args.role === 'reference' ? [handle('3', 'good.MP4')]
@@ -424,7 +426,7 @@ for (const source of ['picker', 'drop']) for (const count of [1, 2]) test(`nativ
   await eventually(async () => assert.equal(await page.locator('[data-role="damaged"]').isEnabled(), true));
   if (source === 'picker' && count === 1) {
     await page.locator('#settings-open').click();
-    await page.getByRole('link', { name: 'Share feedback on GitHub' }).click();
+    await page.getByRole('link', { name: 'Report a bug or share feedback' }).click();
     const calls = await page.evaluate(() => globalThis.__batchNativeCalls);
     assert.deepEqual(calls.filter(call => call.command === 'open_project_link'),
       [{ command: 'open_project_link', args: { kind: 'feedback' } }]);
