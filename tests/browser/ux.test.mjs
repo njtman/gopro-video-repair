@@ -250,6 +250,18 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   assert.equal(await page.locator('#feedback-link').getAttribute('href'), feedback);
   assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), donation);
   assert.equal(await page.locator('#donation-settings-link').isVisible(), true);
+  const actions = page.locator('.settings-actions .project-action');
+  const actionSizes = await actions.evaluateAll(nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight]));
+  assert.equal(actionSizes.length, 3);
+  assert.deepEqual(actionSizes, Array(3).fill(actionSizes[0]));
+  const footer = page.locator('.settings-footer');
+  const y = (await footer.boundingBox()).y;
+  const licenses = page.locator('#acknowledgments-open');
+  await licenses.click();
+  await page.locator('#acknowledgments-dialog').waitFor({ state: 'visible' });
+  await page.locator('#acknowledgments-close').click();
+  assert.equal((await footer.boundingBox()).y, y);
+  assert.equal(await licenses.evaluate(node => node === document.activeElement), true);
 });
 
 test('keyboard scrolling reaches file selection in a short browser window', async t => {

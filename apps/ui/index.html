@@ -74,37 +74,39 @@
   <dialog id="batch-cleanup-dialog" aria-labelledby="batch-cleanup-heading" aria-describedby="batch-cleanup-detail"><h2 id="batch-cleanup-heading"></h2><p id="batch-cleanup-detail"></p><div><button type="button" id="batch-cleanup-cancel" autofocus>Keep files</button><button type="button" id="batch-cleanup-confirm" class="primary"></button></div></dialog>
   <dialog id="acknowledgments-dialog" aria-labelledby="acknowledgments-heading"><h2 id="acknowledgments-heading">Licenses &amp; acknowledgments</h2><p>Application license, third-party notices and source information. No external website is needed.</p><pre id="acknowledgments-content" tabindex="0" aria-label="License texts"></pre><button type="button" id="acknowledgments-close" autofocus>Close</button></dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-heading">
-    <h2 id="settings-heading" tabindex="-1" autofocus>Settings</h2>
-    <section class="display-settings">
-      <div class="appearance-setting">
-        <label for="language-select">Language</label>
-        <select id="language-select" aria-label="Language">
-          <option value="system">System</option>
-          <option value="en">English</option>
-          <option value="fr">Français</option>
-          <option value="es">Español</option>
-          <option value="de">Deutsch</option>
-        </select>
-      </div>
-      <div class="appearance-setting">
-        <label for="appearance-select">Appearance</label>
-        <select id="appearance-select">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
-      </div>
-      <p id="appearance-status" role="status" hidden></p>
-    </section>
-    <section id="privacy-settings">
-      <h3>Privacy &amp; diagnostics</h3>
-      <p class="hint">Help improve the app with optional crash reports and aggregate usage counts. Videos, filenames, paths and recovery logs are excluded. Reports may include your IP address.</p>
-      <label class="privacy-setting"><input id="crash-reporting-enabled" type="checkbox" disabled> Enable crash reports</label>
-      <label class="privacy-setting"><input id="usage-analytics-enabled" type="checkbox" disabled> Share app usage</label>
-      <p id="crash-reporting-status" class="hint" role="status" hidden></p>
-    </section>
-      <section id="batch-server-storage" hidden>
-        <h2>Server storage</h2>
+    <header class="settings-header"><h2 id="settings-heading" tabindex="-1" autofocus>Settings</h2></header>
+    <div class="settings-content">
+      <section class="settings-section" aria-labelledby="display-settings-heading">
+        <h3 id="display-settings-heading">Display</h3>
+        <div class="appearance-setting">
+          <label for="language-select">Language</label>
+          <select id="language-select" aria-label="Language">
+            <option value="system">System</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+        <div class="appearance-setting">
+          <label for="appearance-select">Appearance</label>
+          <select id="appearance-select">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <p id="appearance-status" role="status" hidden></p>
+      </section>
+      <section class="settings-section" id="privacy-settings" aria-labelledby="privacy-settings-heading">
+        <h3 id="privacy-settings-heading">Privacy &amp; diagnostics</h3>
+        <p class="hint">Help improve the app with optional crash reports and aggregate usage counts. Videos, filenames, paths and recovery logs are excluded. Reports may include your IP address.</p>
+        <label class="privacy-setting"><input id="crash-reporting-enabled" type="checkbox" disabled> Enable crash reports</label>
+        <label class="privacy-setting"><input id="usage-analytics-enabled" type="checkbox" disabled> Share app usage</label>
+        <p id="crash-reporting-status" class="hint" role="status" hidden></p>
+      </section>
+      <section class="settings-section" id="batch-server-storage" aria-labelledby="storage-settings-heading" hidden>
+        <h3 id="storage-settings-heading">Server storage</h3>
         <p id="batch-storage-summary" class="hint"></p>
         <p id="batch-storage-help" class="hint"></p>
         <p class="hint">
@@ -112,19 +114,22 @@
           recovered files and inputs that are no longer shared. Download wanted results first.
           Original files and downloaded videos remain untouched.
         </p>
-        <button type="button" id="batch-clear-unused">Clear unused uploads</button>
-        <button type="button" id="batch-clear-finished">Clear finished recoveries</button>
+        <div class="project-links storage-actions">
+          <button type="button" id="batch-clear-unused">Clear unused uploads</button>
+          <button type="button" id="batch-clear-finished">Clear finished recoveries</button>
+        </div>
       </section>
-    <section aria-labelledby="project-links-heading">
-      <h3 id="project-links-heading">Feedback &amp; support</h3>
-      <div class="project-links">
-        <a id="feedback-link" class="project-action" target="_blank" rel="noopener noreferrer" hidden><span class="project-action-icon feedback-icon" aria-hidden="true"></span>Report a bug or share feedback</a>
-        <a id="donation-settings-link" class="project-action support-action" target="_blank" rel="noopener noreferrer" hidden><span class="project-action-icon coffee-icon" aria-hidden="true"></span>Buy me a coffee</a>
-      </div>
-      <p class="project-link-error hint" role="status" hidden>Could not open the link.</p>
-    </section>
-    <p><button type="button" id="acknowledgments-open" hidden>Licenses &amp; acknowledgments</button></p>
-    <div><button type="button" id="settings-close">Close</button></div>
+      <section class="settings-section" aria-labelledby="project-links-heading">
+        <h3 id="project-links-heading">About &amp; support</h3>
+        <div class="settings-actions">
+          <a id="feedback-link" class="project-action" target="_blank" rel="noopener noreferrer" hidden><span class="project-action-icon feedback-icon" aria-hidden="true"></span>Report a bug or share feedback</a>
+          <button type="button" class="project-action" id="acknowledgments-open" hidden><span class="project-action-icon license-icon" aria-hidden="true"></span>Licenses &amp; acknowledgments</button>
+          <a id="donation-settings-link" class="project-action support-action" target="_blank" rel="noopener noreferrer" hidden><span class="project-action-icon coffee-icon" aria-hidden="true"></span>Buy me a coffee</a>
+        </div>
+        <p class="project-link-error hint" role="status" hidden>Could not open the link.</p>
+      </section>
+    </div>
+    <div class="settings-footer"><button type="button" id="settings-close">Close</button></div>
   </dialog>
   <dialog id="reporting-consent-dialog" aria-labelledby="reporting-consent-heading" aria-describedby="reporting-consent-detail">
     <h2 id="reporting-consent-heading">Help improve GoPro Video Repair?</h2>

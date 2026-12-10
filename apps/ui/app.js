@@ -16,7 +16,7 @@ function initSettings() {
     if (!dialog.open) {
       dialog.showModal();
       document.getElementById('settings-heading').focus({ preventScroll: true });
-      dialog.scrollTop = 0;
+      dialog.querySelector('.settings-content').scrollTop = 0;
     }
     globalThis.dispatchEvent(new Event('gopro-settings-open'));
   };

@@ -114,7 +114,7 @@ export const en = Object.fromEntries([
   'Privacy & diagnostics',
   'The setting could not be saved. Recovery is unaffected.',
   'Privacy settings could not be loaded. Reporting remains off.',
-  'Feedback & support', 'Report a bug or share feedback', 'Support GoPro Video Repair',
+  'Display', 'About & support', 'Report a bug or share feedback', 'Support GoPro Video Repair',
   'Buy me a coffee', 'Don’t remind me again', 'Dismiss', 'Could not open the link.',
   'Settings',
   'Technical details and recovery logs.',

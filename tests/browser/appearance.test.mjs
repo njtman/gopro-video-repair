@@ -194,7 +194,7 @@ test('first-run consent waits for a decision and Settings keeps crash and usage 
   await page.waitForFunction(()=>!document.querySelector('#usage-analytics-enabled').disabled);
   await page.locator('#settings-open').click();
   assert.equal(await page.locator('#settings-dialog').isVisible(),true);
-  assert.equal(await page.locator('#settings-dialog').evaluate(dialog => dialog.scrollTop),0);
+  assert.equal(await page.locator('.settings-content').evaluate(content => content.scrollTop),0);
   for (const id of ['language-select','appearance-select','acknowledgments-open']) {
     assert.equal(await page.locator('#'+id).evaluate(element => Boolean(element.closest('#settings-dialog'))),true);
     assert.equal(await page.locator('#'+id).isVisible(),true);
