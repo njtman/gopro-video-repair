@@ -4,6 +4,7 @@ import { initAcknowledgments } from './acknowledgments.mjs';
 import { disableFrontendReporting, enableFrontendReporting } from './sentry-frontend.mjs';
 import { configureUsage } from './usage-ui.mjs';
 import { initI18n, t } from './i18n.mjs';
+import { initProjectLinks } from './project-links.mjs';
 
 const web = adapter.platform === 'web';
 if (web) document.documentElement.dataset.platform = 'web';
@@ -15,7 +16,7 @@ function initSettings() {
     if (!dialog.open) {
       dialog.showModal();
       document.getElementById('settings-heading').focus({ preventScroll: true });
-      dialog.scrollTop = 0;
+      dialog.querySelector('.settings-content').scrollTop = 0;
     }
     globalThis.dispatchEvent(new Event('gopro-settings-open'));
   };
@@ -99,7 +100,7 @@ try {
   initSettings();
   await initReporting();
   initAcknowledgments(adapter);
-  await initWorkspace({ adapter });
+  await initWorkspace({ adapter, updateDonation: initProjectLinks(adapter) });
 } catch {
   const failure = document.getElementById('app-failure');
   failure.textContent = t('Recovery could not start. Reload the page or restart the app and try again.');

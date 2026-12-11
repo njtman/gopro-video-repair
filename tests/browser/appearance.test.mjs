@@ -10,6 +10,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = process.env.GOPRO_BROWSER_ROOT || path.resolve(here, '../..');
 const key = 'gopro-recovery-appearance-v1';
 const assets = new Set(['index.html', 'appearance.js', 'app.css', 'app.js', 'usage-ui.mjs', 'acknowledgments.mjs', 'adapter.mjs', 'local-adapter.js', 'web-adapter.mjs', 'diagnostics.mjs', 'drop-targets.mjs', 'workspace.mjs', 'workspace-model.mjs', 'legacy-workspace.mjs', 'batch-web.mjs', 'recovery-messages.mjs', 'upload-progress.mjs', 'recovery-progress.mjs', 'i18n.mjs', 'locales/en.mjs', 'locales/fr.mjs', 'locales/es.mjs', 'locales/de.mjs', 'sentry-frontend.mjs', 'sentry-sdk.js', 'sentry-sdk-entry.mjs']);
+assets.add('project-links.mjs');
+assets.add('project-links.json');
+const contentTypes = { '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' };
 let server, browser, origin;
 
 before(async () => {
@@ -21,7 +24,7 @@ before(async () => {
     try {
       const data = await readFile(path.join(root, 'apps/ui', name));
       response.writeHead(200, {
-        'Content-Type': name.endsWith('.html') ? 'text/html' : name.endsWith('.css') ? 'text/css' : 'text/javascript',
+        'Content-Type': contentTypes[path.extname(name)] || 'text/javascript',
         'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'",
       });
       response.end(data);
@@ -72,6 +75,16 @@ test('System follows live OS changes while explicit Light/Dark overrides persist
   assert.equal(await background(page), 'rgb(251, 251, 252)');
   await select.focus();
   assert.equal(await select.evaluate(element => document.activeElement === element), true);
+  assert.deepEqual(errors, []);
+});
+
+test('Settings still opens when project link configuration cannot load', async t => {
+  const { page, errors } = await session(t);
+  await page.route('**/project-links.json', route => route.abort());
+  await page.goto(origin);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  assert.equal(await page.getByRole('dialog', { name: 'Settings' }).isVisible(), true);
+  assert.equal(await page.locator('#feedback-link').isVisible(), false);
   assert.deepEqual(errors, []);
 });
 
@@ -181,7 +194,7 @@ test('first-run consent waits for a decision and Settings keeps crash and usage 
   await page.waitForFunction(()=>!document.querySelector('#usage-analytics-enabled').disabled);
   await page.locator('#settings-open').click();
   assert.equal(await page.locator('#settings-dialog').isVisible(),true);
-  assert.equal(await page.locator('#settings-dialog').evaluate(dialog => dialog.scrollTop),0);
+  assert.equal(await page.locator('.settings-content').evaluate(content => content.scrollTop),0);
   for (const id of ['language-select','appearance-select','acknowledgments-open']) {
     assert.equal(await page.locator('#'+id).evaluate(element => Boolean(element.closest('#settings-dialog'))),true);
     assert.equal(await page.locator('#'+id).isVisible(),true);

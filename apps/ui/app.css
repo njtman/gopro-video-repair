@@ -147,10 +147,35 @@ dialog>div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; m
 #acknowledgments-dialog { width: min(800px, 88vw); }
 #acknowledgments-content { height: min(55vh, 480px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
-#settings-dialog { max-height:80vh; overflow:auto; }
-#settings-dialog h3 { margin:18px 0 6px; font-size:14px; }
-#settings-dialog .privacy-setting { margin-top:14px; }
-#settings-dialog #batch-server-storage { margin-top:24px; border-top:1px solid var(--line); padding-top:12px; }
-
-#settings-dialog .display-settings { display:grid; gap:14px; margin:18px 0; }
-#settings-dialog .appearance-setting { justify-content:space-between; font-size:13px; }
+#settings-dialog { max-width:520px; max-height:min(86dvh, 700px); padding:0; overflow:hidden; }
+#settings-dialog[open] { display:flex; flex-direction:column; }
+.settings-header { flex:none; margin:0; padding:16px 20px 13px; border-bottom:1px solid var(--line); }
+#settings-heading { font-size:18px; }
+#settings-dialog>.settings-content { display:block; flex:1 1 auto; min-height:0; margin:0; padding:0 20px; overflow:auto; overscroll-behavior:contain; }
+.settings-section { padding:14px 0; }
+.settings-section+.settings-section { border-top:1px solid var(--line); }
+.settings-section h3 { margin:0 0 8px; font-size:14px; }
+.settings-section p { margin:6px 0 0; }
+#settings-dialog .appearance-setting { min-height:38px; justify-content:space-between; gap:12px; font-size:13px; }
+#settings-dialog .appearance-setting select { width:min(45%, 140px); }
+#settings-dialog .privacy-setting { min-height:34px; margin-top:3px; }
+.storage-actions { margin-top:10px; }
+.settings-support { flex:none; padding:12px 20px; border-top:1px solid var(--line); }
+.settings-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.settings-actions .project-action { flex:1 0 auto; justify-content:center; font-size:13px; white-space:nowrap; }
+#settings-dialog>.settings-footer { flex:none; margin:0; padding:10px 20px; border-top:1px solid var(--line); background:var(--bg); }
+#settings-close { min-height:34px; }
+#donation-prompt { margin:14px 0; padding:12px; border:1px solid var(--line); border-inline-start:3px solid #ffdd00; border-radius:7px; background:var(--surface); }
+#donation-prompt .project-links { margin-top:8px; }
+.project-links { display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px; font-size:13px; }
+.project-action { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:7px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); font-weight:600; text-decoration:none; }
+.project-action-icon { display:inline-grid; place-items:center; height:16px; width:16px; flex:none; }
+.feedback-icon { position:relative; width:15px; height:12px; border:1.5px solid currentColor; border-radius:4px; margin-bottom:2px; }
+.feedback-icon::after { content:''; position:absolute; inset:auto auto -4px 2px; width:4px; height:5px; border-inline-start:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:skewY(-38deg); background:var(--surface); }
+.license-icon { width:12px; height:15px; margin-inline:2px; border:1.5px solid currentColor; border-radius:2px; }
+.license-icon::before { content:''; width:5px; height:5px; border-block:1px solid currentColor; }
+.coffee-icon::before { content:'☕︎'; font-size:18px; line-height:1; }
+.project-action.support-action { background:#ffdd00; border-color:#b69800; color:#241d00; }
+.project-action.support-action:hover { background:#ffe652; border-color:#8c7500; }
+.project-action:hover { border-color:var(--blue); }
+.project-links label { display:flex; align-items:center; gap:5px; }

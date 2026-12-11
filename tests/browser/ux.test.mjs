@@ -130,6 +130,7 @@ test('single recovery gives a brief actionable failure with technical details co
   await eventually(async () => assert.equal(await page.locator('#batch-start').isEnabled(), true));
   await page.locator('#batch-start').click();
   await eventually(async () => assert.equal(await page.locator('#batch-queue > li').getAttribute('data-status'), 'failed'));
+  assert.equal(await page.locator('#donation-prompt').isVisible(), false);
   const friendly = await page.locator('#batch-queue .batch-error').innerText();
   assert.ok(friendly.length < 700);
   assert.match(friendly, /choose|try|reference|file|supported|recover/i);
@@ -196,6 +197,112 @@ test('batch outcomes use readable symbols, prominent downloads and collapsed rea
   assert.equal(await page.locator('#batch-retry').isVisible(), true);
   await containedFooter(page);
   assert.deepEqual(errors, []);
+});
+
+test('donation reminders follow successful recoveries and a persistent opt-out', async t => {
+  const service = await server(t);
+  const context = await browser.newContext();
+  t.after(() => context.close());
+  const donation = 'https://buymeacoffee.com/tancer';
+  const page = await context.newPage();
+  await page.goto(service.url);
+  await page.locator('#batch-panel[aria-busy="false"]').waitFor();
+  const prompt = page.locator('#donation-prompt');
+  const damaged = path.join(fixture, 'GX000001.MP4');
+  const second = path.join(temporary, 'GX000002-donation.MP4');
+  await copyFile(damaged, second);
+  const recover = async clips => {
+    await prepareBatch(page, clips);
+    await page.locator('#batch-start').click();
+    await eventually(async () => {
+      assert.equal(await page.locator('#batch-queue [data-status="completed"]').count(), clips.length);
+      assert.equal(await page.locator('#batch-new').isVisible(), true);
+    });
+  };
+  const reset = async () => {
+    await page.locator('#batch-new').click();
+    await page.locator('#batch-cleanup-confirm').click();
+    await eventually(async () => assert.equal(await page.locator('#batch-queue > li').count(), 0));
+  };
+
+  assert.equal(await prompt.isVisible(), false);
+  await recover([damaged, second]);
+  assert.equal(await prompt.isVisible(), true);
+  assert.equal(await page.locator('#batch-queue .download-primary').count(), 2);
+  assert.equal(await page.locator('#donation-prompt-link').getAttribute('href'), donation);
+  await page.locator('#donation-dismiss').click();
+  assert.equal(await prompt.isVisible(), false);
+  await page.reload();
+  await page.locator('#batch-new').waitFor();
+  assert.equal(await prompt.isVisible(), false);
+
+  await reset();
+  await recover([damaged]);
+  assert.equal(await prompt.isVisible(), true);
+  await page.locator('#donation-opt-out').check();
+  await page.reload();
+  await page.locator('#batch-new').waitFor();
+  await reset();
+  await recover([damaged]);
+  assert.equal(await prompt.isVisible(), false);
+});
+
+test('Settings keeps localized support buttons visible with one-line labels', async t => {
+  const service = await server(t);
+  const { page } = await session(t, service);
+  await page.setViewportSize({ width: 510, height: 470 });
+  await page.locator('#settings-open').click();
+  assert.equal(await page.locator('#feedback-link').getAttribute('href'), 'https://github.com/njtman/gopro-video-repair/issues');
+  assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), 'https://buymeacoffee.com/tancer');
+  assert.equal(await page.locator('#donation-settings-link').isVisible(), true);
+  const actions = page.locator('.settings-actions .project-action');
+  const actionSizes = await actions.evaluateAll(nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight]));
+  assert.equal(actionSizes.length, 3);
+  const footer = page.locator('.settings-footer');
+  const y = (await footer.boundingBox()).y;
+  const positions = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  const scrolled = await page.locator('.settings-content').evaluate(content => {
+    content.scrollTop = content.scrollHeight;
+    return content.scrollTop;
+  });
+  assert.ok(scrolled > 0, 'The preferences overflow at the short viewport height');
+  assert.deepEqual(await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top)), positions);
+  assert.ok(positions.every((top, index) => top >= 0 && top + actionSizes[index][1] <= y));
+  const licenses = page.locator('#acknowledgments-open');
+  await licenses.click();
+  await page.locator('#acknowledgments-dialog').waitFor({ state: 'visible' });
+  await page.locator('#acknowledgments-close').click();
+  assert.equal((await footer.boundingBox()).y, y);
+  assert.equal(await licenses.evaluate(node => node === document.activeElement), true);
+
+  const translatedLabels = {
+    en: ['Report a bug', 'Licenses', 'Buy me a coffee'],
+    fr: ['Signaler un bug', 'Licences', 'Offrez-moi un café'],
+    de: ['Fehler melden', 'Lizenzen', 'Spendiere mir einen Kaffee'],
+    es: ['Informar de un error', 'Licencias', 'Invítame a un café'],
+  };
+  for (const [locale, labels] of Object.entries(translatedLabels)) {
+    await page.locator('#language-select').selectOption(locale);
+    await eventually(async () => assert.deepEqual(await actions.allTextContents(), labels));
+    for (const width of [560, 320]) {
+      await page.setViewportSize({ width, height: 470 });
+      const layout = await actions.evaluateAll(nodes => nodes.map(node => {
+        const label = document.createRange();
+        label.selectNode(node.lastChild);
+        const box = node.getBoundingClientRect();
+        const textBox = label.getBoundingClientRect();
+        return {
+          row: box.top,
+          fits: label.getClientRects().length === 1 && textBox.left >= box.left &&
+            textBox.right <= box.right && box.left >= 0 && box.right <= innerWidth,
+        };
+      }));
+      assert.ok(layout.every(action => action.fits), `${locale} at ${width}px keeps each full label on one line`);
+      const rows = new Set(layout.map(action => action.row)).size;
+      if (locale === 'en' && width === 560) assert.equal(rows, 1, 'The shorter English labels fit in one row');
+      if (width === 320) assert.ok(rows > 1, `${locale} moves whole buttons to new rows on narrow screens`);
+    }
+  }
 });
 
 test('keyboard scrolling reaches file selection in a short browser window', async t => {
@@ -351,6 +458,7 @@ test('single and serial batch recovery share the same tracker and advance to the
   await eventually(async () => assert.match(await page.locator('#batch-stage-detail').textContent(), /Step 4 of 7/));
   await page.locator('#batch-stop').click();
   await eventually(async () => assert.equal(await page.locator('#batch-stage-name').textContent(), 'Recovery stopped'));
+  assert.equal(await page.locator('#donation-prompt').isVisible(), false);
   assert.equal(await page.locator('#batch-stage-track').isVisible(), false, 'Stopped clips do not show completed stages');
   assert.match(await page.locator('#batch-progress-context').textContent(), /2 cancelled/);
   await containedFooter(page);
