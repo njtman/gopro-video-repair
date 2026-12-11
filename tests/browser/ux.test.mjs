@@ -246,6 +246,7 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   await reset();
   await recover([damaged]);
   assert.equal(await prompt.isVisible(), false);
+  await page.setViewportSize({ width: 510, height: 470 });
   await page.locator('#settings-open').click();
   assert.equal(await page.locator('#feedback-link').getAttribute('href'), feedback);
   assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), donation);
@@ -256,6 +257,14 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   assert.deepEqual(actionSizes, Array(3).fill(actionSizes[0]));
   const footer = page.locator('.settings-footer');
   const y = (await footer.boundingBox()).y;
+  const positions = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+  const scrolled = await page.locator('.settings-content').evaluate(content => {
+    content.scrollTop = content.scrollHeight;
+    return content.scrollTop;
+  });
+  assert.ok(scrolled > 0, 'The preferences overflow at the short viewport height');
+  assert.deepEqual(await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top)), positions);
+  assert.ok(positions.every((top, index) => top >= 0 && top + actionSizes[index][1] <= y));
   const licenses = page.locator('#acknowledgments-open');
   await licenses.click();
   await page.locator('#acknowledgments-dialog').waitFor({ state: 'visible' });

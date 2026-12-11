@@ -160,8 +160,13 @@ dialog>div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; m
 #settings-dialog .appearance-setting select { width:min(45%, 140px); }
 #settings-dialog .privacy-setting { min-height:34px; margin-top:3px; }
 .storage-actions { margin-top:10px; }
-.settings-actions { display:grid; gap:7px; }
-.settings-actions .project-action { width:100%; font-size:13px; text-align:start; white-space:normal; }
+.settings-support { flex:none; padding:12px 20px; border-top:1px solid var(--line); }
+.settings-actions { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:7px; }
+.settings-actions .project-action { width:100%; min-width:0; font-size:13px; text-align:start; white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:420px) {
+  .settings-actions { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .settings-actions .support-action { grid-column:1 / -1; }
+}
 #settings-dialog>.settings-footer { flex:none; margin:0; padding:10px 20px; border-top:1px solid var(--line); background:var(--bg); }
 #settings-close { min-height:34px; }
 #donation-prompt { margin:14px 0; padding:12px; border:1px solid var(--line); border-inline-start:3px solid #ffdd00; border-radius:7px; background:var(--surface); }
