@@ -107,7 +107,7 @@ export const translated = {
   'Privacy settings could not be loaded. Reporting remains off.': 'Les réglages de confidentialité n’ont pas pu être chargés. Les rapports restent désactivés.',
   'Display': 'Affichage',
   'About & support': 'À propos et soutien',
-  'Report a bug or share feedback': 'Signaler un bug ou donner votre avis',
+  'Report a bug': 'Signaler un bug', 'Licenses': 'Licences',
   'Support GoPro Video Repair': 'Soutenir GoPro Video Repair',
   'Buy me a coffee': 'Offrez-moi un café',
   'Don’t remind me again': 'Ne plus me le rappeler',

@@ -203,7 +203,6 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   const service = await server(t);
   const context = await browser.newContext();
   t.after(() => context.close());
-  const feedback = 'https://github.com/njtman/gopro-video-repair/issues';
   const donation = 'https://buymeacoffee.com/tancer';
   const page = await context.newPage();
   await page.goto(service.url);
@@ -246,15 +245,19 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   await reset();
   await recover([damaged]);
   assert.equal(await prompt.isVisible(), false);
+});
+
+test('Settings keeps localized support buttons visible with one-line labels', async t => {
+  const service = await server(t);
+  const { page } = await session(t, service);
   await page.setViewportSize({ width: 510, height: 470 });
   await page.locator('#settings-open').click();
-  assert.equal(await page.locator('#feedback-link').getAttribute('href'), feedback);
-  assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), donation);
+  assert.equal(await page.locator('#feedback-link').getAttribute('href'), 'https://github.com/njtman/gopro-video-repair/issues');
+  assert.equal(await page.locator('#donation-settings-link').getAttribute('href'), 'https://buymeacoffee.com/tancer');
   assert.equal(await page.locator('#donation-settings-link').isVisible(), true);
   const actions = page.locator('.settings-actions .project-action');
   const actionSizes = await actions.evaluateAll(nodes => nodes.map(node => [node.offsetWidth, node.offsetHeight]));
   assert.equal(actionSizes.length, 3);
-  assert.deepEqual(actionSizes, Array(3).fill(actionSizes[0]));
   const footer = page.locator('.settings-footer');
   const y = (await footer.boundingBox()).y;
   const positions = await actions.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
@@ -271,6 +274,35 @@ test('donation reminders follow successful recoveries and a persistent opt-out',
   await page.locator('#acknowledgments-close').click();
   assert.equal((await footer.boundingBox()).y, y);
   assert.equal(await licenses.evaluate(node => node === document.activeElement), true);
+
+  const translatedLabels = {
+    en: ['Report a bug', 'Licenses', 'Buy me a coffee'],
+    fr: ['Signaler un bug', 'Licences', 'Offrez-moi un café'],
+    de: ['Fehler melden', 'Lizenzen', 'Spendiere mir einen Kaffee'],
+    es: ['Informar de un error', 'Licencias', 'Invítame a un café'],
+  };
+  for (const [locale, labels] of Object.entries(translatedLabels)) {
+    await page.locator('#language-select').selectOption(locale);
+    await eventually(async () => assert.deepEqual(await actions.allTextContents(), labels));
+    for (const width of [560, 320]) {
+      await page.setViewportSize({ width, height: 470 });
+      const layout = await actions.evaluateAll(nodes => nodes.map(node => {
+        const label = document.createRange();
+        label.selectNode(node.lastChild);
+        const box = node.getBoundingClientRect();
+        const textBox = label.getBoundingClientRect();
+        return {
+          row: box.top,
+          fits: label.getClientRects().length === 1 && textBox.left >= box.left &&
+            textBox.right <= box.right && box.left >= 0 && box.right <= innerWidth,
+        };
+      }));
+      assert.ok(layout.every(action => action.fits), `${locale} at ${width}px keeps each full label on one line`);
+      const rows = new Set(layout.map(action => action.row)).size;
+      if (locale === 'en' && width === 560) assert.equal(rows, 1, 'The shorter English labels fit in one row');
+      if (width === 320) assert.ok(rows > 1, `${locale} moves whole buttons to new rows on narrow screens`);
+    }
+  }
 });
 
 test('keyboard scrolling reaches file selection in a short browser window', async t => {

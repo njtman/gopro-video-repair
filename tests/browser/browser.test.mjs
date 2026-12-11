@@ -426,7 +426,7 @@ for (const source of ['picker', 'drop']) for (const count of [1, 2]) test(`nativ
   await eventually(async () => assert.equal(await page.locator('[data-role="damaged"]').isEnabled(), true));
   if (source === 'picker' && count === 1) {
     await page.locator('#settings-open').click();
-    await page.getByRole('link', { name: 'Report a bug or share feedback' }).click();
+    await page.getByRole('link', { name: 'Report a bug' }).click();
     const calls = await page.evaluate(() => globalThis.__batchNativeCalls);
     assert.deepEqual(calls.filter(call => call.command === 'open_project_link'),
       [{ command: 'open_project_link', args: { kind: 'feedback' } }]);
@@ -552,13 +552,13 @@ test('native acknowledgments work offline as plain text and close with Escape', 
   await page.goto(server.url);
   await page.locator('#settings-open').click();
   await context.setOffline(true);
-  await page.getByRole('button', { name: 'Licenses & acknowledgments' }).click();
+  await page.getByRole('button', { name: 'Licenses' }).click();
   await eventually(async () => assert.equal(await page.locator('#acknowledgments-content').textContent(), license));
   assert.equal(await page.evaluate(() => window.injected), undefined);
   assert.equal(await page.locator('#acknowledgments-content').evaluate(el => el.scrollHeight > el.clientHeight), true);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#acknowledgments-dialog').evaluate(el => el.open), false);
-  assert.equal(await page.getByRole('button', { name: 'Licenses & acknowledgments' }).evaluate(el => el === document.activeElement), true);
+  assert.equal(await page.getByRole('button', { name: 'Licenses' }).evaluate(el => el === document.activeElement), true);
   assert.equal((await page.evaluate(() => window.__licenseCalls)).filter(c => c === 'acknowledgments').length, 1);
 });
 
@@ -571,7 +571,7 @@ test('web acknowledgments use the canonical license and leave active recovery ru
   const requests = [];
   context.on('request', request => requests.push(request.url()));
   await page.locator('#settings-open').click();
-  const button = page.getByRole('button', { name: 'Licenses & acknowledgments' });
+  const button = page.getByRole('button', { name: 'Licenses' });
   await button.focus(); await page.keyboard.press('Enter');
   const content = page.locator('#acknowledgments-content');
   await eventually(async () => assert.ok((await content.textContent()).includes(license)));
@@ -602,7 +602,7 @@ test('web acknowledgments failures are recoverable without disabling the workspa
   const { page, errors } = await session(t, server);
   await page.route('**/acknowledgments.txt', route => route.fulfill({ status: 500, body: 'unavailable' }));
   await page.locator('#settings-open').click();
-  const button = page.getByRole('button', { name: 'Licenses & acknowledgments' });
+  const button = page.getByRole('button', { name: 'Licenses' });
   await button.click();
   await eventually(async () => assert.match(await page.locator('#acknowledgments-content').textContent(), /local recovery server/));
   assert.doesNotMatch(await page.locator('#acknowledgments-content').textContent(), /Contents\/Resources/);
