@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GoPro Video Repair",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "com.njtman.gopro-recovery.experiment",
   "build": { "frontendDist": "../../ui" },
   "app": {
