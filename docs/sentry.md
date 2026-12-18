@@ -65,9 +65,26 @@ request/user data, breadcrumbs and other unapproved context. Ordinary recovery
 failures, cancellation and FFmpeg diagnostics are not crash events. No footage,
 LRV/GPS content, filenames, raw logs, minidumps or attachments are sent.
 
-Sentry still receives network metadata, including IP addresses and potentially
-derived geography. Do not describe this as anonymous. Review provider retention,
-deletion and data-location settings before distributing configured releases.
+The project's Sentry organization uses the United States data region. Sentry receives
+network metadata, including IP addresses and potentially derived geography. Provider-side
+IP scrubbing is currently off.
+Self-hosted deployments using their own Sentry projects follow those projects' settings.
+[Sentry data storage locations](https://docs.sentry.io/organization/data-storage-location/)
+
+On the project's current Developer plan, crash reports and Application Metrics
+expire from Sentry after 30 days. Turning reporting off stops new captures. Sentry
+can delete a crash issue and its grouped reports. Usage metrics have no stable
+user or device ID for finding an individual's submissions. The project keeps
+daily aggregate repair counts beyond the 30-day window.
+[Sentry retention](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) ·
+[Sentry deletion options](https://www.sentry.help/en/articles/16187006-how-do-i-complete-a-gdpr-erasure-request-for-a-user-in-sentry)
+
+The production projects share monthly allowances of 5,000 error events and
+5 GB of Application Metrics. Sentry can drop reports that exceed quotas or
+match an inbound filter. The web project filters known browser extensions
+and crawlers. Localhost filtering is off so opt-in reports can arrive from
+locally hosted deployments. Maintainers can check rejected traffic in Sentry Stats.
+[Sentry Stats](https://docs.sentry.io/product/stats/)
 
 ## Usage metrics
 
@@ -109,16 +126,13 @@ sentry explore jon-tancer/ --dataset metrics --metric gopro.videos.repaired \
 ```
 
 Describe totals as **successful repair operations reported by opted-in installations
-within a period**, not an exact lifetime count. Development includes synthetic tests.
-For lifetime milestones, retain nonoverlapping aggregate periods before provider
-retention expires; do not add overlapping rolling windows. A durable public counter
-is separate work.
+within a period**. Development includes synthetic tests. The private weekly export
+maintains one aggregate count per completed UTC day starting December 5, 2026.
 
 ## Release verification
 
-PRs #42 and #46 record synthetic delivery, redaction, opt-out and metrics checks;
-no personal footage was submitted. Native reporting used a production-module panic
-harness, and desktop-interface reporting used Chromium. Forced final-app crashes,
-actual WebKit reporting and matching native symbol upload/stack validation remain
-macOS release checks in #3. Repeat opted-in/off checks with the final release identity
-before distribution; a working harness is not proof of final packaged-crash behavior.
+The reporting tests exercise consent, payload filtering and delivery routing.
+The production audit confirmed that Sentry received crash reports in all three
+projects and usage metrics in the macOS and backend projects. Native symbol upload
+and crash verification with the signed macOS package are tracked in
+[#5](https://github.com/njtman/gopro-video-repair/issues/5).
