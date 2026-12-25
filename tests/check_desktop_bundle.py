@@ -74,7 +74,7 @@ def check_cancellation(python, worker, ffmpeg, ffprobe, directory, environment):
     return {'stage': 'recovering_video', 'status': 'passed', 'output_published': False}
 
 
-def check(app):
+def check(app, reporting_check=False):
     if sys.platform != 'darwin':
         raise RuntimeError('Run the packaged-app checks on macOS.')
     if platform.machine() != 'arm64':
@@ -82,7 +82,11 @@ def check(app):
     app = app.resolve(strict=True)
     metadata = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     assert metadata['CFBundleName'] == metadata['CFBundleDisplayName'] == 'GoPro Video Repair'
-    assert metadata['CFBundleIdentifier'] == 'com.njtman.gopro-recovery.experiment', 'Renaming must preserve the installed app identity'
+    identifier = 'com.njtman.gopro-recovery.experiment'
+    if reporting_check:
+        identifier += '.reporting-check'
+    assert metadata['CFBundleIdentifier'] == identifier, 'Unexpected installed app identity'
+    assert not list(app.rglob('*.dSYM')), 'Debug symbols must stay outside the user download'
     bundle = app / 'Contents/Resources/recovery'
     for name, relative in (('LICENSE', 'engine/LICENSE'), ('BUILD-LICENSE', 'ffmpeg/source/BUILD-LICENSE')):
         expected = (Path(__file__).resolve().parents[1] / name).read_text()
@@ -208,13 +212,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('app', type=Path)
     parser.add_argument('--distribution', action='store_true', help='Also require Developer ID, hardened runtime, a stapled ticket and Gatekeeper acceptance.')
+    parser.add_argument('--reporting-check', action='store_true', help='Expect the isolated beta app identifier.')
     args = parser.parse_args()
     distribution = None
     if args.distribution:
         distribution = json.loads(run(sys.executable, '-B', Path(__file__).resolve().parents[1] /
                                       'apps/desktop/scripts/release_macos.py', 'verify', args.app,
                                       '--notarized').stdout)
-    report = check(args.app)
+    report = check(args.app, reporting_check=args.reporting_check)
     if distribution:
         report['distribution'] = distribution
         report['notarization'] = 'passed'

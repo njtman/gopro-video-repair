@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import plistlib
 import re
 import subprocess
 import sys
@@ -86,6 +87,22 @@ def archive(app, destination):
     run('/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', app, destination)
 
 
+def verify_symbols(app, dsym):
+    with (app / 'Contents/Info.plist').open('rb') as plist:
+        executable = plistlib.load(plist)['CFBundleExecutable']
+    binary = app / 'Contents/MacOS' / executable
+    dsym = dsym.resolve(strict=True)
+    pattern = r'^UUID: ([0-9A-Fa-f-]{36}) \(arm64\) '
+    binary_uuids = re.findall(pattern, run('/usr/bin/xcrun', 'dwarfdump', '--uuid', binary).stdout, re.M)
+    symbol_uuids = re.findall(pattern, run('/usr/bin/xcrun', 'dwarfdump', '--uuid', dsym).stdout, re.M)
+    if len(binary_uuids) != 1 or binary_uuids != symbol_uuids:
+        raise ValueError('The dSYM and bundled app must have the same arm64 UUID.')
+    sections = run('/usr/bin/xcrun', 'dwarfdump', '--show-section-sizes', dsym).stdout
+    if not re.search(r'^__debug_line\s+[1-9]\d*\s', sections, re.M):
+        raise ValueError('The dSYM is missing DWARF line information.')
+    return {'arm64_uuid': binary_uuids[0]}
+
+
 def notarize(app, profile, output, keychain=None):
     app = app.resolve(strict=True)
     if output.resolve().is_relative_to(app):
@@ -135,6 +152,9 @@ def main():
     checking = commands.add_parser('verify')
     checking.add_argument('app', type=Path)
     checking.add_argument('--notarized', action='store_true')
+    symbols = commands.add_parser('verify-symbols', help='Check that the app and dSYM match.')
+    symbols.add_argument('app', type=Path)
+    symbols.add_argument('dsym', type=Path)
     notary = commands.add_parser('notarize', help='Upload to Apple, staple, verify and ZIP.')
     notary.add_argument('app', type=Path)
     notary.add_argument('--keychain-profile', required=True)
@@ -148,6 +168,8 @@ def main():
             report = sign(args.app, args.output, args.identity)
         elif args.command == 'verify':
             report = verify(args.app, args.notarized)
+        elif args.command == 'verify-symbols':
+            report = verify_symbols(args.app, args.dsym)
         else:
             report = notarize(args.app, args.keychain_profile, args.output_dir, args.keychain)
         print(json.dumps(report, indent=2))

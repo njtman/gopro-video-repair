@@ -121,6 +121,33 @@ the repository owner's approval and disable administrator bypass. Add its
 | `MACOS_CERTIFICATE_PASSWORD` | Password chosen when exporting the `.p12` |
 | `APPLE_ID` | Apple Account email used for notarization |
 | `APPLE_NOTARY_PASSWORD` | App-specific password generated for the release workflow |
+| `SENTRY_MACOS_SYMBOL_UPLOAD_TOKEN` | Sentry organization token with the `org:ci` scope for uploading debug symbols |
+
+The workflow checks that the dSYM and the bundled executable share the same
+arm64 UUID, then checks the UUID again after signing. The protected job uploads
+the dSYM to the macOS Sentry project without source files. The dSYM travels
+between jobs in a one-day Actions artifact. The release download contains the app.
+
+### Verify packaged crash reporting
+
+Dispatch **macOS release** from `main` with **verify_reporting** enabled and
+approve the `macos-release` deployment. Download and extract
+**macos-reporting-check** from the completed run. This is a signed, notarized
+beta package with separate preferences and a release label ending in
+`-reporting-check.<run-id>.<attempt>`.
+
+1. Open the beta app and leave crash reports off. Quit and run its executable
+   with `--reporting-check-native` from Terminal. The synthetic panic should
+   exit with status 1. Confirm the beta release has no new native report.
+2. Reopen the beta app, enable crash reports in Settings, quit, and repeat the
+   same command. In the macOS Sentry project, filter by the beta release label.
+   Confirm the event matches the uploaded UUID and that an app frame has a
+   resolved function and source location.
+3. Open the beta app with `--reporting-check-webkit`. In the Web Inspector
+   console, run `setTimeout(() => { throw new Error('Synthetic WebKit reporting check'); }, 0)`.
+   Confirm the desktop UI report reaches the same beta release with crash
+   reports enabled. Turn crash reports off, repeat the console check, and
+   confirm the next event is suppressed.
 
 ### Signing a download locally
 

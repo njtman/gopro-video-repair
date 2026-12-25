@@ -128,6 +128,21 @@ fn save(app: &AppHandle, preferences: Preferences) -> Result<(), String> {
     fs::rename(temporary, path).map_err(|_| "Application settings could not be saved.".to_string())
 }
 
+fn retain_app_debug_image(debug_meta: &mut sentry::protocol::DebugMeta) {
+    // Keep the app UUID and load address for symbolication without sending
+    // install paths or an inventory of the other loaded libraries.
+    let executable = env!("CARGO_PKG_NAME");
+    debug_meta.images.retain_mut(|image| {
+        let sentry::protocol::DebugImage::Symbolic(image) = image else { return false; };
+        if std::path::Path::new(&image.name).file_name().and_then(|name| name.to_str()) != Some(executable) {
+            return false;
+        }
+        image.name = executable.into();
+        image.debug_file = None;
+        true
+    });
+}
+
 fn initialize(enabled: bool, usage_enabled: bool) -> Option<sentry::ClientInitGuard> {
     let generation = crate::analytics::GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
     crate::analytics::ENABLED.store(usage_enabled, Ordering::Release);
@@ -179,6 +194,7 @@ fn initialize(enabled: bool, usage_enabled: bool) -> Option<sentry::ClientInitGu
         event.tags.clear();
         event.contexts.clear();
         event.transaction = None;
+        retain_app_debug_image(event.debug_meta.to_mut());
         event.tags.insert("component".into(), "desktop-host".into());
         Some(event)
     };
@@ -190,6 +206,7 @@ fn initialize(enabled: bool, usage_enabled: bool) -> Option<sentry::ClientInitGu
         .send_default_pii(false)
         .default_integrations(false)
         .add_integration(sentry::integrations::panic::PanicIntegration::new())
+        .add_integration(sentry::integrations::debug_images::DebugImagesIntegration::new())
         .transport(crate::analytics::ConsentFactory { generation })
         .transport_channel_capacity(32)
         .before_send_metric(crate::analytics::sanitize)
@@ -272,6 +289,29 @@ pub(crate) fn set_consent(app: &AppHandle, state: &Mutex<State>, enabled: bool) 
 #[cfg(test)]
 mod consent_tests {
     use super::*;
+
+    #[test]
+    fn debug_images_keep_only_app_addresses_and_identifier() {
+        let executable = env!("CARGO_PKG_NAME");
+        let mut debug_meta: sentry::protocol::DebugMeta = serde_json::from_value(serde_json::json!({
+            "images": [
+                {"type": "symbolic", "name": format!("/Users/Private/GoPro.app/Contents/MacOS/{executable}"),
+                 "debug_file": "/Users/Private/app.dSYM", "id": "cf18970d-3aae-3bd9-981c-26c8f03c9d75",
+                 "image_addr": "0x100010000", "image_size": 65536},
+                {"type": "symbolic", "name": "/Users/Private/other.dylib",
+                 "id": "7f37970d-3aae-3bd9-981c-26c8f03c9d75",
+                 "image_addr": "0x180010000", "image_size": 8192}
+            ]
+        })).unwrap();
+        retain_app_debug_image(&mut debug_meta);
+        let value = serde_json::to_value(&debug_meta).unwrap();
+        assert_eq!(debug_meta.images.len(), 1);
+        assert_eq!(value["images"][0]["name"], executable);
+        assert_eq!(value["images"][0]["image_addr"], "0x100010000");
+        assert_eq!(value["images"][0]["id"], "cf18970d-3aae-3bd9-981c-26c8f03c9d75");
+        assert!(!value.to_string().contains("/Users/Private"));
+    }
+
     #[test]
     fn paused_worker_revocation_and_reenable_do_not_replay_reports() {
         #[derive(Default)]

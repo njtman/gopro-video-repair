@@ -60,6 +60,8 @@ with reporting disabled.
 ## Data policy
 
 Crash filters keep exception type, function/line frames and fixed component tags.
+Native reports also keep the app executable's UUID and load address so Sentry
+can match the release's debug symbols.
 They remove arbitrary exception text, local paths, source text, local variables,
 request/user data, breadcrumbs and other unapproved context. Ordinary recovery
 failures, cancellation and FFmpeg diagnostics are not crash events. No footage,
