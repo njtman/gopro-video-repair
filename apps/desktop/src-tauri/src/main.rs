@@ -316,7 +316,23 @@ fn main() {
             cancel_recovery, choose_batch_files, choose_batch_dropped, start_batch, get_batch,
             cancel_batch_current, stop_batch, set_appearance, acknowledgments, project_links, open_project_link, reporting_status,
             set_crash_reporting, set_usage_analytics, set_reporting_consent, track_usage])
-        .setup(|app| { reporting::restore(app.handle()); Ok(()) })
+        .setup(|app| {
+            reporting::restore(app.handle());
+            #[cfg(feature = "reporting-smoke")]
+            match std::env::args().nth(1).as_deref() {
+                Some("--reporting-check-native") => {
+                    let _ = std::thread::spawn(reporting_check_panic).join();
+                    std::process::exit(1);
+                }
+                Some("--reporting-check-webkit") => {
+                    if let Some(window) = app.get_webview_window("main") {
+                        window.open_devtools();
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::DragDrop(event) = event { forward_drop(window, event); }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -329,6 +345,12 @@ fn main() {
                 if cancel_before_exit(app) { api.prevent_exit(); }
             }
         });
+}
+
+#[cfg(feature = "reporting-smoke")]
+#[inline(never)]
+fn reporting_check_panic() {
+    panic!("Synthetic native reporting check");
 }
 
 #[cfg(test)]

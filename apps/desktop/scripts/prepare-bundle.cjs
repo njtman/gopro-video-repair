@@ -192,7 +192,9 @@ async function prepare() {
   if (!fs.existsSync(path.join(icons, 'icon.icns')) || !fs.existsSync(path.join(icons, 'icon.png'))) {
     run(path.join(desktop, 'node_modules/.bin/tauri'), ['icon', iconSource, '--output', icons]);
   }
-  fs.writeFileSync(configuration, JSON.stringify({ bundle: {
+  const identifier = process.env.GOPRO_REPORTING_SMOKE === '1'
+    ? { identifier: require('../src-tauri/tauri.conf.json').identifier + '.reporting-check' } : {};
+  fs.writeFileSync(configuration, JSON.stringify({ ...identifier, bundle: {
     // Tauri's generic resource copy dereferences aliases. The macOS directory
     // copier preserves relative symlinks and runs before Tauri signs the app.
     resources: [],
